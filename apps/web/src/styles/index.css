@@ -1,0 +1,639 @@
+@import 'tailwindcss';
+@import '@xyflow/react/dist/style.css';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Tokens de diseño. Fuente: docs/11-diseno-ui-ux.md (contrastes medidos).
+ * Los componentes usan solo estos tokens, nunca un hex suelto.
+ */
+:root {
+  --background: #f8fafc;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --foreground: #1e293b;
+  --muted-foreground: #475569;
+  --primary: #0f766e;
+  --primary-strong: #115e59;
+  --primary-foreground: #ffffff;
+  --primary-soft: #0d9488;
+  --primary-tint: #f0fdfa;
+  --accent: #c2410c;
+  --accent-foreground: #ffffff;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --control-border: #64748b;
+  --ring: #0f766e;
+  --danger: #b91c1c;
+  --success: #15803d;
+  /* Acción dentro del aviso (fondo #1e293b): 9,9 : 1. */
+  --toast-action: #5eead4;
+
+  /*
+   * Paleta categórica: cada opción, herramienta y proceso tiene su tono.
+   * 700 sobre 100 ≥ 4,5 : 1 y blanco sobre 700 ≥ 5 : 1 (medidos). Fijos en los dos temas:
+   * los usa el tablero, que siempre es claro.
+   */
+  --palette-teal-100: #ccfbf1;
+  --palette-teal-700: #0f766e;
+  --palette-sky-100: #e0f2fe;
+  --palette-sky-700: #0369a1;
+  --palette-violet-100: #ede9fe;
+  --palette-violet-700: #6d28d9;
+  --palette-pink-100: #fce7f3;
+  --palette-pink-700: #be185d;
+  --palette-amber-100: #fef3c7;
+  --palette-amber-700: #b45309;
+  --palette-emerald-100: #d1fae5;
+  --palette-emerald-700: #047857;
+  --palette-rose-100: #ffe4e6;
+  --palette-rose-700: #be123c;
+  --palette-indigo-100: #e0e7ff;
+  --palette-indigo-700: #4338ca;
+  --palette-orange-100: #ffedd5;
+  --palette-orange-700: #c2410c;
+  --palette-slate-100: #f1f5f9;
+  --palette-slate-700: #334155;
+
+  /* Versión por tema para la interfaz (fuera del tablero). */
+  --hue-teal-soft: var(--palette-teal-100);
+  --hue-teal-strong: var(--palette-teal-700);
+  --hue-sky-soft: var(--palette-sky-100);
+  --hue-sky-strong: var(--palette-sky-700);
+  --hue-violet-soft: var(--palette-violet-100);
+  --hue-violet-strong: var(--palette-violet-700);
+  --hue-pink-soft: var(--palette-pink-100);
+  --hue-pink-strong: var(--palette-pink-700);
+  --hue-amber-soft: var(--palette-amber-100);
+  --hue-amber-strong: var(--palette-amber-700);
+  --hue-emerald-soft: var(--palette-emerald-100);
+  --hue-emerald-strong: var(--palette-emerald-700);
+  --hue-rose-soft: var(--palette-rose-100);
+  --hue-rose-strong: var(--palette-rose-700);
+  --hue-indigo-soft: var(--palette-indigo-100);
+  --hue-indigo-strong: var(--palette-indigo-700);
+  --hue-orange-soft: var(--palette-orange-100);
+  --hue-orange-strong: var(--palette-orange-700);
+  --hue-slate-soft: var(--palette-slate-100);
+  --hue-slate-strong: var(--palette-slate-700);
+
+  /* Degradado de marca: solo decorativo, nunca detrás de texto. */
+  --brand-gradient: linear-gradient(135deg, #14b8a6 0%, #0ea5e9 52%, #8b5cf6 100%);
+  --brand-glow: 0 8px 24px -6px rgb(14 165 233 / 0.45);
+
+  /* El lienzo es un documento: se mantiene claro también en modo oscuro. */
+  --canvas: #f8fafc;
+  --canvas-surface: #ffffff;
+  --canvas-dot: #cbd5e1;
+  --canvas-ink: #1e293b;
+  --canvas-muted: #475569;
+  --canvas-stroke: #475569;
+  --canvas-accent: #0f766e;
+  --canvas-on-accent: #ffffff;
+  --canvas-frame: #64748b;
+
+  --sticky-yellow: #fef08a;
+  --sticky-green: #bbf7d0;
+  --sticky-orange: #fed7aa;
+  --sticky-pink: #fbcfe8;
+  --sticky-violet: #ddd6fe;
+  --sticky-blue: #bfdbfe;
+
+  --shadow-raised: 0 4px 12px rgb(15 23 42 / 0.08), 0 1px 3px rgb(15 23 42 / 0.06);
+  --shadow-overlay: 0 12px 32px rgb(15 23 42 / 0.16), 0 2px 6px rgb(15 23 42 / 0.08);
+  --shadow-sticky: 0 2px 6px rgb(15 23 42 / 0.12), 0 1px 2px rgb(15 23 42 / 0.08);
+  --shadow-sticky-hover: 0 10px 24px rgb(15 23 42 / 0.16), 0 2px 6px rgb(15 23 42 / 0.1);
+  --shadow-button: 0 1px 2px rgb(15 23 42 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.16);
+  --shadow-button-hover: 0 6px 16px -4px rgb(15 118 110 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  --shadow-control: 0 1px 2px rgb(15 23 42 / 0.06);
+
+  /* Movimiento: un solo ritmo para toda la app. Las salidas duran ~65 % de las entradas. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --duration-exit: 200ms;
+}
+
+[data-theme='dark'] {
+  --background: #0f172a;
+  --surface: #1e293b;
+  --surface-muted: #273449;
+  --foreground: #f1f5f9;
+  --muted-foreground: #94a3b8;
+  --primary: #2dd4bf;
+  --primary-strong: #5eead4;
+  --primary-foreground: #042f2e;
+  --primary-soft: #14b8a6;
+  --primary-tint: #12302f;
+  --accent: #fb923c;
+  --accent-foreground: #1e293b;
+  --border: #334155;
+  --border-strong: #475569;
+  --control-border: #64748b;
+  --ring: #2dd4bf;
+  --danger: #f87171;
+  --success: #4ade80;
+  /* El aviso es claro en modo oscuro (fondo #f1f5f9): 5,0 : 1. */
+  --toast-action: #0f766e;
+
+  /* 300 sobre 900 ≥ 5 : 1 (medido). */
+  --hue-teal-soft: #134e4a;
+  --hue-teal-strong: #5eead4;
+  --hue-sky-soft: #0c4a6e;
+  --hue-sky-strong: #7dd3fc;
+  --hue-violet-soft: #4c1d95;
+  --hue-violet-strong: #c4b5fd;
+  --hue-pink-soft: #831843;
+  --hue-pink-strong: #f9a8d4;
+  --hue-amber-soft: #78350f;
+  --hue-amber-strong: #fcd34d;
+  --hue-emerald-soft: #064e3b;
+  --hue-emerald-strong: #6ee7b7;
+  --hue-rose-soft: #881337;
+  --hue-rose-strong: #fda4af;
+  --hue-indigo-soft: #312e81;
+  --hue-indigo-strong: #a5b4fc;
+  --hue-orange-soft: #7c2d12;
+  --hue-orange-strong: #fdba74;
+  --hue-slate-soft: #334155;
+  --hue-slate-strong: #cbd5e1;
+
+  --shadow-raised: 0 4px 12px rgb(0 0 0 / 0.35), 0 1px 3px rgb(0 0 0 / 0.3);
+  --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.35);
+  --shadow-button: 0 1px 2px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  --shadow-button-hover: 0 6px 18px -4px rgb(45 212 191 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.25);
+  --shadow-control: 0 1px 2px rgb(0 0 0 / 0.3);
+  --brand-glow: 0 8px 24px -6px rgb(14 165 233 / 0.55);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-tint: var(--primary-tint);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-control-border: var(--control-border);
+  --color-ring: var(--ring);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-toast-action: var(--toast-action);
+  --color-canvas: var(--canvas);
+  --color-canvas-surface: var(--canvas-surface);
+  --color-canvas-stroke: var(--canvas-stroke);
+  --color-canvas-frame: var(--canvas-frame);
+  --color-canvas-ink: var(--canvas-ink);
+  --color-canvas-muted: var(--canvas-muted);
+  --color-canvas-accent: var(--canvas-accent);
+  --color-canvas-on-accent: var(--canvas-on-accent);
+
+  --color-hue-teal-soft: var(--hue-teal-soft);
+  --color-hue-teal-strong: var(--hue-teal-strong);
+  --color-hue-sky-soft: var(--hue-sky-soft);
+  --color-hue-sky-strong: var(--hue-sky-strong);
+  --color-hue-violet-soft: var(--hue-violet-soft);
+  --color-hue-violet-strong: var(--hue-violet-strong);
+  --color-hue-pink-soft: var(--hue-pink-soft);
+  --color-hue-pink-strong: var(--hue-pink-strong);
+  --color-hue-amber-soft: var(--hue-amber-soft);
+  --color-hue-amber-strong: var(--hue-amber-strong);
+  --color-hue-emerald-soft: var(--hue-emerald-soft);
+  --color-hue-emerald-strong: var(--hue-emerald-strong);
+  --color-hue-rose-soft: var(--hue-rose-soft);
+  --color-hue-rose-strong: var(--hue-rose-strong);
+  --color-hue-indigo-soft: var(--hue-indigo-soft);
+  --color-hue-indigo-strong: var(--hue-indigo-strong);
+  --color-hue-orange-soft: var(--hue-orange-soft);
+  --color-hue-orange-strong: var(--hue-orange-strong);
+  --color-hue-slate-soft: var(--hue-slate-soft);
+  --color-hue-slate-strong: var(--hue-slate-strong);
+
+  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Fira Code', ui-monospace, monospace;
+
+  --shadow-raised: var(--shadow-raised);
+  --shadow-overlay: var(--shadow-overlay);
+  --shadow-sticky: var(--shadow-sticky);
+  --shadow-button: var(--shadow-button);
+  --shadow-button-hover: var(--shadow-button-hover);
+  --shadow-control: var(--shadow-control);
+  --shadow-brand: var(--brand-glow);
+
+  --ease-out: var(--ease-out);
+  --ease-in: var(--ease-in);
+  --ease-spring: var(--ease-spring);
+
+  /* Escala de capas: nada usa valores arbitrarios. */
+  --z-index-canvas-ui: 10;
+  --z-index-panel: 20;
+  --z-index-overlay: 30;
+  --z-index-toast: 50;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  button,
+  [role='button'],
+  label[for],
+  input[type='radio'] + *,
+  input[type='checkbox'] + * {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@utility bg-brand-gradient {
+  background-image: var(--brand-gradient);
+}
+
+/* Fondo decorativo: manchas suaves de los colores de marca sobre la grilla de puntos del tablero. */
+@utility bg-brand-wash {
+  background-color: var(--surface-muted);
+  background-image:
+    radial-gradient(circle at 18% 14%, rgb(20 184 166 / 0.22), transparent 42%),
+    radial-gradient(circle at 86% 28%, rgb(139 92 246 / 0.2), transparent 44%),
+    radial-gradient(circle at 52% 96%, rgb(14 165 233 / 0.2), transparent 48%),
+    radial-gradient(var(--border-strong) 1px, transparent 1px);
+  background-size: auto, auto, auto, 18px 18px;
+}
+
+/* ---------- Movimiento ---------- */
+
+@keyframes nf-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes nf-step-forward {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes nf-step-back {
+  from {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes nf-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes nf-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes nf-panel-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes nf-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes nf-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+@keyframes nf-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* "Escribiendo…": tres puntos que saltan mientras el asistente prepara la respuesta. */
+@keyframes nf-typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+.nf-typing-dot {
+  animation: nf-typing 1.1s var(--ease-out) infinite;
+  animation-delay: calc(var(--i, 0) * 150ms);
+}
+
+.nf-enter {
+  animation: nf-fade-up var(--duration-base) var(--ease-out) backwards;
+}
+
+/* Lista escalonada: cada ítem define --i (0, 1, 2…) y entra 40 ms después del anterior. */
+.nf-stagger {
+  animation: nf-fade-up var(--duration-slow) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+.nf-step-forward {
+  animation: nf-step-forward var(--duration-slow) var(--ease-out) backwards;
+}
+
+.nf-step-back {
+  animation: nf-step-back var(--duration-slow) var(--ease-out) backwards;
+}
+
+.nf-pop {
+  animation: nf-pop 260ms var(--ease-spring) backwards;
+}
+
+.nf-panel-in {
+  animation: nf-panel-in 280ms var(--ease-out) backwards;
+}
+
+.nf-panel-out {
+  animation: nf-panel-out var(--duration-exit) var(--ease-in) both;
+}
+
+.nf-toast-in {
+  animation: nf-toast-in 260ms var(--ease-out) backwards;
+}
+
+.nf-toast-out {
+  animation: nf-toast-out 160ms var(--ease-in) both;
+}
+
+.nf-draw {
+  stroke-dasharray: 600;
+  stroke-dashoffset: 600;
+  animation: nf-draw 600ms var(--ease-out) 120ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Tooltips propios (el nombre accesible lo da aria-label) ---------- */
+
+.nf-tooltip {
+  position: relative;
+}
+
+.nf-tooltip::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  z-index: var(--z-index-overlay);
+  left: 50%;
+  top: calc(100% + 8px);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -2px) scale(0.96);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.nf-tooltip[data-tooltip-side='right']::after {
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translate(-2px, -50%) scale(0.96);
+}
+
+.nf-tooltip[data-tooltip-side='top']::after {
+  top: auto;
+  bottom: calc(100% + 8px);
+  transform: translate(-50%, 2px) scale(0.96);
+}
+
+@media (hover: hover) {
+  .nf-tooltip:hover::after {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+    transition-delay: 350ms;
+  }
+  .nf-tooltip[data-tooltip-side='right']:hover::after {
+    transform: translate(0, -50%) scale(1);
+  }
+}
+
+.nf-tooltip:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+.nf-tooltip[data-tooltip-side='right']:focus-visible::after {
+  transform: translate(0, -50%) scale(1);
+}
+
+.nf-tooltip:disabled::after {
+  display: none;
+}
+
+/* ---------- Lienzo (xyflow) ---------- */
+
+.react-flow {
+  --xy-background-color: var(--canvas);
+  --xy-background-pattern-color: var(--canvas-dot);
+  --xy-edge-stroke: var(--canvas-stroke);
+  --xy-edge-stroke-width: 2;
+  --xy-edge-stroke-selected: var(--canvas-accent);
+  --xy-connectionline-stroke: var(--canvas-accent);
+  --xy-connectionline-stroke-width: 2;
+  --xy-selection-background-color: rgb(15 118 110 / 0.08);
+  --xy-selection-border: 1px dashed var(--canvas-accent);
+  --xy-resize-background-color: var(--canvas-accent);
+  --xy-node-boxshadow-selected: none;
+  --xy-node-border-radius: 0;
+  --xy-controls-button-background-color: var(--canvas-surface);
+  --xy-controls-button-background-color-hover: var(--palette-teal-100);
+  --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: var(--shadow-raised);
+  --xy-minimap-background-color: var(--canvas-surface);
+  font-family: var(--font-sans);
+}
+
+.react-flow__node {
+  color: var(--canvas-ink);
+}
+
+.react-flow__node.selected > .nf-element,
+.react-flow__node:focus-visible > .nf-element {
+  outline: 2px solid var(--canvas-accent);
+  outline-offset: 3px;
+}
+
+.react-flow__node:focus-visible {
+  outline: none;
+}
+
+.nf-sticky {
+  transition:
+    box-shadow var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+}
+
+.react-flow__node:hover > .nf-sticky {
+  box-shadow: var(--shadow-sticky-hover);
+}
+
+.react-flow__node.dragging > .nf-sticky {
+  box-shadow: var(--shadow-sticky-hover);
+  transform: rotate(-1.5deg) scale(1.02);
+}
+
+.nf-handle.react-flow__handle {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #ffffff;
+  background: var(--canvas-accent);
+  opacity: 0;
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+/* Sin tocar transform: xyflow lo usa para ubicar el punto. */
+.nf-handle.react-flow__handle:hover {
+  box-shadow: 0 0 0 5px rgb(15 118 110 / 0.25);
+}
+
+/* Área táctil más grande que el punto visible. */
+.nf-handle.react-flow__handle::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+.react-flow__node:hover .nf-handle,
+.react-flow__node.selected .nf-handle,
+.react-flow.nf-connect-mode .nf-handle {
+  opacity: 1;
+}
+
+.react-flow__edge-path {
+  transition:
+    stroke var(--duration-base) var(--ease-out),
+    stroke-width var(--duration-base) var(--ease-out);
+}
+
+.react-flow__edge.selected .react-flow__edge-path,
+.react-flow__edge:hover .react-flow__edge-path {
+  stroke-width: 3;
+}
+
+.react-flow__controls {
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.react-flow__controls-button {
+  width: 32px;
+  height: 32px;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.react-flow__controls-button svg {
+  fill: var(--canvas-ink);
+}
+
+.react-flow__minimap {
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--shadow-raised);
+}
+
+.react-flow.nf-connect-mode .react-flow__node {
+  cursor: crosshair;
+}
