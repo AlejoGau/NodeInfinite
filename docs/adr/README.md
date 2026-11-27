@@ -36,3 +36,5 @@ Un ADR (*Architecture Decision Record*) registra una decisión que deja huella e
 | [0012](0012-expresiones-seguras-y-sandbox.md) | Expresiones sin `eval` y código de usuarios en sandbox | Propuesta |
 | [0013](0013-asistente-que-dibuja-procesos.md) | Asistente que dibuja procesos, con IA local gratuita e intercambiable | Aceptada |
 | [0014](0014-un-tablero-por-espacio-con-procesos-como-marcos.md) | Un tablero por espacio de trabajo, con cada proceso como un marco | Aceptada |
+| [0015](0015-paquetes-de-reglas-y-documento-del-flujo.md) | Reglas y documento del flujo en paquetes puros, y el catálogo como dato | Propuesta |
+| [0016](0016-dialecto-de-parametros-y-expresiones-etiquetadas.md) | Dialecto cerrado de parámetros, expresiones como valores etiquetados y puerto de error implícito | Propuesta |

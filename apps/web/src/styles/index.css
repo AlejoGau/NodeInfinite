@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 @import '@xyflow/react/dist/style.css';
+/* Una hoja por feature, después de xyflow para ganarle con la misma especificidad. */
+@import './flow-canvas.css';
+@import './board-steps.css';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
@@ -28,6 +31,29 @@
   --success: #15803d;
   /* Acción dentro del aviso (fondo #1e293b): 9,9 : 1. */
   --toast-action: #5eead4;
+
+  /* Advertencias y campos inválidos: --warning sobre blanco 5,02 : 1, y sobre --warning-tint 4,84 : 1. */
+  --warning: #b45309;
+  --warning-tint: #fffbeb;
+  /* --danger sobre --danger-tint: 5,91 : 1. */
+  --danger-tint: #fef2f2;
+
+  /*
+   * Baldosas de categoría de nodo, con el ícono en --category-foreground (blanco sobre cada tono ≥ 4,9 : 1).
+   * Iguales en los dos temas.
+   */
+  --category-trigger: #7c3aed;
+  --category-action: #2563eb;
+  --category-logic: #a16207;
+  --category-human: #be185d;
+  --category-data: #0e7490;
+  --category-subprocess: #475569;
+  --category-foreground: #ffffff;
+
+  /* Lienzo técnico: sigue el tema de la app. La conexión, 4,55 : 1 sobre el fondo. La grilla es decorativa. */
+  --flow-canvas: #f8fafc;
+  --flow-dot: #cbd5e1;
+  --flow-edge: #64748b;
 
   /*
    * Paleta categórica: cada opción, herramienta y proceso tiene su tono.
@@ -139,6 +165,17 @@
   /* El aviso es claro en modo oscuro (fondo #f1f5f9): 5,0 : 1. */
   --toast-action: #0f766e;
 
+  /* --warning sobre #1e293b 8,76 : 1 y sobre --warning-tint 8,30 : 1; --danger sobre --danger-tint 5,90 : 1. */
+  --warning: #fbbf24;
+  --warning-tint: #3a2a0c;
+  --danger-tint: #3b1219;
+  /* Las baldosas de categoría no cambian con el tema: se heredan de :root. */
+
+  /* Conexión sobre el fondo del lienzo: 6,96 : 1. */
+  --flow-canvas: #0f172a;
+  --flow-dot: #334155;
+  --flow-edge: #94a3b8;
+
   /* 300 sobre 900 ≥ 5 : 1 (medido). */
   --hue-teal-soft: #134e4a;
   --hue-teal-strong: #5eead4;
@@ -189,6 +226,19 @@
   --color-danger: var(--danger);
   --color-success: var(--success);
   --color-toast-action: var(--toast-action);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-danger-tint: var(--danger-tint);
+  --color-category-trigger: var(--category-trigger);
+  --color-category-action: var(--category-action);
+  --color-category-logic: var(--category-logic);
+  --color-category-human: var(--category-human);
+  --color-category-data: var(--category-data);
+  --color-category-subprocess: var(--category-subprocess);
+  --color-category-foreground: var(--category-foreground);
+  --color-flow-canvas: var(--flow-canvas);
+  --color-flow-dot: var(--flow-dot);
+  --color-flow-edge: var(--flow-edge);
   --color-canvas: var(--canvas);
   --color-canvas-surface: var(--canvas-surface);
   --color-canvas-stroke: var(--canvas-stroke);
@@ -443,6 +493,67 @@
   stroke-dasharray: 600;
   stroke-dashoffset: 600;
   animation: nf-draw 600ms var(--ease-out) 120ms forwards;
+}
+
+/* Paneles que suben desde abajo (panel inferior, hojas). translate es su propia propiedad, como en Tailwind v4. */
+@keyframes nf-sheet-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes nf-sheet-out {
+  from {
+    opacity: 1;
+    translate: 0 0;
+  }
+  to {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+
+.nf-sheet-in {
+  animation: nf-sheet-in 280ms var(--ease-out) backwards;
+}
+
+.nf-sheet-out {
+  animation: nf-sheet-out var(--duration-exit) var(--ease-in) both;
+}
+
+/*
+ * "Mirá acá": un anillo que se cierra sobre lo que se acaba de enfocar (un nodo o un campo al que se llegó desde un
+ * problema). En reposo el anillo es invisible, así que al terminar la animación desaparece solo.
+ */
+@keyframes nf-attention {
+  from {
+    opacity: 1;
+    scale: 1.08;
+  }
+  to {
+    opacity: 0;
+    scale: 1;
+  }
+}
+
+.nf-attention {
+  position: relative;
+}
+
+.nf-attention::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--ring);
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  animation: nf-attention 1.2s var(--ease-out) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,0 +1,22 @@
+{
+  "name": "@nodeinfinite/nodes-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./catalog.json": "./catalog/node-types.json"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "catalog:update": "vitest run src/catalog.test.ts -u"
+  },
+  "dependencies": {
+    "@nodeinfinite/contracts": "*",
+    "@nodeinfinite/node-sdk": "*"
+  },
+  "devDependencies": {
+    "@nodeinfinite/expressions": "*"
+  }
+}

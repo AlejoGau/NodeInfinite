@@ -32,11 +32,24 @@ const geometrySchema = z.object({
 });
 export type Geometry = z.infer<typeof geometrySchema>;
 
+export const MAX_AUTOMATION_NOTE_LENGTH = 500;
+/** Pedido de automatización (doc 05). Lo pone el negocio; queda resuelto cuando el elemento se vincula. */
+export const automationRequestSchema = z.object({
+  note: z.string().max(MAX_AUTOMATION_NOTE_LENGTH).optional(),
+  requestedAt: z.iso.datetime(),
+});
+export type AutomationRequest = z.infer<typeof automationRequestSchema>;
+
+/**
+ * El pedido de automatización es opcional y aditivo, así que BOARD_SCHEMA_VERSION no cambia. Nunca se marca como
+ * "resuelto": se calcula, porque un elemento vinculado gana sobre su pedido.
+ */
 const contentElementBase = {
   id: elementId,
   geometry: geometrySchema,
   text: z.string().max(MAX_ELEMENT_TEXT_LENGTH),
   frameId: elementId.optional(),
+  automationRequest: automationRequestSchema.optional(),
 };
 
 export const stickyElementSchema = z.object({
