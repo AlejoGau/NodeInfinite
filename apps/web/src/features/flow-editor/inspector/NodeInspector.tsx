@@ -38,6 +38,8 @@ export type NodeInspectorProps = {
   onShowInBoard: (elementId: string) => void;
   onDeleteNode: (nodeId: NodeId) => void;
   onOpenConnections: (nodeId: NodeId) => void;
+  /** Dentro del panel del paso (ADR-0017): ocupa el ancho del panel, debajo del flujo chico, sin animación propia. */
+  embedded?: boolean | undefined;
 };
 
 const TAB_IDS: readonly InspectorTab[] = ['parameters', 'data', 'settings'];
@@ -90,7 +92,7 @@ function focusParameter(container: HTMLElement, pathKey: string): void {
 
 /** El inspector del nodo (docs/12-vista-tecnica.md §10.6): `<aside>` con encabezado, pestañas y pie. */
 export function NodeInspector(props: NodeInspectorProps) {
-  const { presence, store, nodeId, onClose } = props;
+  const { presence, store, nodeId, onClose, embedded = false } = props;
   const snapshot = useFlowSnapshot(store);
   const node = snapshot.nodesById.get(nodeId);
 
@@ -106,8 +108,12 @@ export function NodeInspector(props: NodeInspectorProps) {
       aria-label={t('inspector.label')}
       onKeyDown={onKeyDown}
       className={cx(
-        presence === 'leaving' ? 'nf-panel-out' : 'nf-panel-in',
-        'flex h-full w-96 max-w-full min-h-0 flex-col overflow-y-auto border-l border-border bg-surface text-foreground',
+        embedded
+          ? 'flex w-full flex-col border-t border-border bg-surface text-foreground'
+          : cx(
+              presence === 'leaving' ? 'nf-panel-out' : 'nf-panel-in',
+              'flex h-full w-96 max-w-full min-h-0 flex-col overflow-y-auto border-l border-border bg-surface text-foreground',
+            ),
       )}
     >
       {node === undefined ? (

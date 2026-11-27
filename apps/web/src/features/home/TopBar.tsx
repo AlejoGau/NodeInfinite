@@ -16,9 +16,9 @@ type TopBarProps = {
   subtitle?: string | undefined;
   assistantOpen: boolean;
   onToggleAssistant: () => void;
-  /** Cambio de vista y selector de proceso (docs/12 §10.1). */
+  /** En la vista en grande: «Volver al tablero» y el selector de proceso (ADR-0017). */
   navigation?: ReactNode;
-  /** El asistente es de la vista negocio: en la técnica no se muestra su botón. */
+  /** El asistente es del tablero: en la vista en grande no se muestra su botón. */
   showAssistantToggle?: boolean;
   /** Espacio reservado para las acciones de la vista técnica, que se dibujan ahí con un portal. */
   actionsSlotRef?: ((element: HTMLElement | null) => void) | undefined;

@@ -118,37 +118,20 @@ describe('HomeScreen', () => {
     expect(await screen.findByText('Comprar tinturas')).toBeTruthy();
   });
 
-  it('el cambio de vista cambia la URL, sin procesos muestra el estado vacío y «atrás» vuelve al tablero', async () => {
+  it('no hay cambio de vista en la barra: «/flow» sin procesos muestra el estado vacío y «Volver al tablero»', async () => {
     stubViewportWidth(1440);
+    window.history.replaceState(null, '', '/flow');
     const user = userEvent.setup();
     renderHome();
-    await screen.findByText('Tu tablero está vacío');
 
-    const views = screen.getByRole('navigation', { name: 'Vista' });
-    expect(within(views).getByRole('link', { name: 'Negocio' }).getAttribute('aria-current')).toBe('page');
-    await user.click(within(views).getByRole('link', { name: 'Técnica' }));
-
-    expect(window.location.pathname).toBe('/flow');
     expect(await screen.findByText('Todavía no hay procesos')).toBeTruthy();
-    expect(within(views).getByRole('link', { name: 'Técnica' }).getAttribute('aria-current')).toBe('page');
-    // El asistente es de la vista negocio.
+    expect(screen.queryByRole('navigation', { name: 'Vista' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Técnica' })).toBeNull();
+    // El asistente es del tablero.
     expect(screen.queryByRole('complementary', { name: 'Asistente' })).toBeNull();
 
-    window.history.back();
+    await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Volver al tablero' }));
     await waitFor(() => expect(window.location.pathname).toBe('/'));
     expect(await screen.findByText('Tu tablero está vacío')).toBeTruthy();
-  });
-
-  it('por debajo de 768 px, «Técnica» queda con aria-disabled y no navega', async () => {
-    stubViewportWidth(600);
-    const user = userEvent.setup();
-    renderHome();
-    await screen.findByText('Tu tablero está vacío');
-
-    const technical = screen.getByRole('link', { name: 'Técnica' });
-    expect(technical.getAttribute('aria-disabled')).toBe('true');
-    expect(technical.getAttribute('data-tooltip')).toBe('La vista técnica necesita una pantalla más grande');
-    await user.click(technical);
-    expect(window.location.pathname).toBe('/');
   });
 });

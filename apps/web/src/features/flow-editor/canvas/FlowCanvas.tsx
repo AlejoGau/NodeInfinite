@@ -77,6 +77,10 @@ export type FlowCanvasProps = {
   onConvertFromBoard: () => void;
   /** Nombre del proceso, para el nombre accesible del lienzo («Flujo de «Turnos y reservas»»). */
   processName?: string;
+  /** Lienzo chico del panel del paso (ADR-0017): sin minimapa ni barra de herramientas. */
+  compact?: boolean | undefined;
+  /** Sin cámara recordada, arranca encuadrando estos nodos (los de un paso) en vez de todo el flujo. */
+  fitNodeIds?: readonly NodeId[] | undefined;
 };
 
 const nodeTypes = { flowNode: FlowNodeCard } satisfies NodeTypes;
@@ -134,6 +138,8 @@ export function FlowCanvas(props: FlowCanvasProps) {
     onRequestPalette,
     onConvertFromBoard,
     processName,
+    compact = false,
+    fitNodeIds,
   } = props;
   const flow = useReactFlow<FlowCanvasNode, FlowCanvasEdge>();
   const { theme } = useTheme();
@@ -526,6 +532,14 @@ export function FlowCanvas(props: FlowCanvasProps) {
   };
 
   const isEmpty = snapshot.definition.nodes.length === 0;
+  const fitViewOptions = useMemo(
+    () => ({
+      padding: 0.2,
+      maxZoom: 1,
+      ...(fitNodeIds !== undefined && fitNodeIds.length > 0 && { nodes: fitNodeIds.map((id) => ({ id })) }),
+    }),
+    [fitNodeIds],
+  );
 
   return (
     <FlowCanvasUiContext value={ui}>
@@ -555,7 +569,7 @@ export function FlowCanvas(props: FlowCanvasProps) {
           onPaneClick={() => changeSelection([])}
           onMoveEnd={(_, viewport) => onViewportChange(viewport)}
           {...(initialViewport ? { defaultViewport: initialViewport } : { fitView: true })}
-          fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
+          fitViewOptions={fitViewOptions}
           className="nf-flow-canvas"
           forceColorMode={theme}
           ariaLabelConfig={flowCanvasAriaLabels}
@@ -581,30 +595,34 @@ export function FlowCanvas(props: FlowCanvasProps) {
         >
           <Background variant={BackgroundVariant.Dots} gap={GRID} size={1.5} />
           <Controls showInteractive={false} position="bottom-left" />
-          <MiniMap<FlowCanvasNode>
-            position="bottom-right"
-            pannable
-            zoomable
-            nodeColor={(node) =>
-              node.data.nodeType
-                ? `var(--category-${node.data.nodeType.category})`
-                : 'var(--category-subprocess)'
-            }
-          />
-          <Panel position="top-left">
-            <FlowCanvasToolbar
-              readOnly={readOnly}
-              canUndo={snapshot.history.flowEditor.canUndo}
-              canRedo={snapshot.history.flowEditor.canRedo}
-              onAdd={requestAdd}
-              onUndo={() => store.undo('flowEditor')}
-              onRedo={() => store.redo('flowEditor')}
-              onFitView={() => void flow.fitView({ padding: 0.2, maxZoom: 1, duration: cameraDuration() })}
-            />
-          </Panel>
+          {!compact && (
+            <>
+              <MiniMap<FlowCanvasNode>
+                position="bottom-right"
+                pannable
+                zoomable
+                nodeColor={(node) =>
+                  node.data.nodeType
+                    ? `var(--category-${node.data.nodeType.category})`
+                    : 'var(--category-subprocess)'
+                }
+              />
+              <Panel position="top-left">
+                <FlowCanvasToolbar
+                  readOnly={readOnly}
+                  canUndo={snapshot.history.flowEditor.canUndo}
+                  canRedo={snapshot.history.flowEditor.canRedo}
+                  onAdd={requestAdd}
+                  onUndo={() => store.undo('flowEditor')}
+                  onRedo={() => store.redo('flowEditor')}
+                  onFitView={() => void flow.fitView({ padding: 0.2, maxZoom: 1, duration: cameraDuration() })}
+                />
+              </Panel>
+            </>
+          )}
         </ReactFlow>
 
-        {isEmpty && (
+        {isEmpty && !compact && (
           <EmptyFlowHint
             readOnly={readOnly}
             hasConvertibleSteps={hasConvertibleSteps}

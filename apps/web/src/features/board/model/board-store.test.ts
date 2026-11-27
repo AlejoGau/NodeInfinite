@@ -195,3 +195,31 @@ describe('BoardStore · pedido de automatización', () => {
     expect(target.undo()).toBe(false);
   });
 });
+
+describe('BoardStore: el paso de un aviso con «Deshacer»', () => {
+  it('deshace el paso solo si sigue siendo el último', () => {
+    const store = new BoardStore({ generateId: sequentialIds() });
+    store.addElements([sticky('a')]);
+    const step = store.latestStep();
+    expect(store.isLatestStep(step)).toBe(true);
+
+    store.addElements([sticky('b')]);
+    expect(store.isLatestStep(step)).toBe(false);
+    expect(store.undoStep(step)).toBe(false);
+    expect(store.getSnapshot().elementsById.has('a')).toBe(true);
+    expect(store.getSnapshot().elementsById.has('b')).toBe(true);
+
+    const latest = store.latestStep();
+    expect(store.undoStep(latest)).toBe(true);
+    expect(store.getSnapshot().elementsById.has('b')).toBe(false);
+    // Ya deshecho, no se deshace otra vez.
+    expect(store.undoStep(latest)).toBe(false);
+    expect(store.getSnapshot().elementsById.has('a')).toBe(true);
+  });
+
+  it('sin historia, no hay paso', () => {
+    const store = new BoardStore();
+    expect(store.latestStep()).toBeNull();
+    expect(store.undoStep(null)).toBe(false);
+  });
+});

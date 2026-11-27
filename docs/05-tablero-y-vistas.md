@@ -15,6 +15,8 @@ Cada proceso se ve de dos maneras: una para el negocio y otra para el técnico. 
 
 El tablero es el inicio: un espacio libre con todo el negocio. Cada proceso es un **marco** dentro de él, con sus pasos adentro y su propio flujo técnico ([ADR-0014](adr/0014-un-tablero-por-espacio-con-procesos-como-marcos.md)). Fuera de los marcos puede haber notas e ideas sueltas.
 
+**Una sola pantalla ([ADR-0017](adr/0017-una-pantalla-con-panel-del-paso.md)).** Las dos vistas no son dos pantallas con un botón para cambiar: la pantalla es el tablero, y al seleccionar un paso (o un proceso) se abre a la derecha el **panel del paso** con su lógica. La vista técnica a pantalla completa queda como **«Abrir en grande»**, desde ese panel. El modelo no cambia: siguen los dos documentos unidos por vínculos.
+
 Las dos vistas tienen lienzos y posiciones independientes. Un paso de negocio puede corresponder a varios nodos ("Se agenda el turno" = consultar disponibilidad + decidir + crear el evento). La vista negocio se queda en el nivel de abstracción del negocio, y el detalle técnico se acomoda como le convenga al técnico.
 
 ## Vista negocio
@@ -87,7 +89,7 @@ El negocio selecciona un paso y elige "Quiero que esto se haga solo", con una no
 - **Publicar y activar**, con una nota de qué cambió. Ver el [modelo de dominio](04-modelo-de-dominio.md#proceso).
 - **Lista de pendientes:** pedidos de automatización, vínculos huérfanos y pasos en construcción.
 
-**Hoy** la vista técnica (`/p/:processId/flow`, docs/12) tiene el lienzo con paleta (`Ctrl K`), conexiones sin arrastre («Conexiones…»), el inspector generado desde el JSON Schema, un panel inferior con **Problemas**, **Pendientes** y **Lista de pasos** (la alternativa sin lienzo: una tabla en orden topológico) y las acciones Probar y Publicar, deshabilitadas hasta que haya servidor. Entre 768 y 1023 px se muestra solo para leer; por debajo de 768 px no está disponible.
+**Hoy** la vista técnica en grande (`/p/:processId/flow`, docs/12) se abre desde el panel del paso con «Abrir en grande» y vuelve con «Volver al tablero» (o con «atrás», que deja el panel abierto en el mismo paso). Tiene el lienzo con paleta (`Ctrl K`), conexiones sin arrastre («Conexiones…»), el inspector generado desde el JSON Schema, un panel inferior con **Problemas**, **Pendientes** y **Lista de pasos** (la alternativa sin lienzo: una tabla en orden topológico) y las acciones Probar y Publicar, deshabilitadas hasta que haya servidor. Entre 768 y 1023 px se muestra solo para leer; por debajo de 768 px no está disponible.
 
 ## Conversión: de elemento a nodo
 
@@ -110,9 +112,20 @@ En esta etapa la conversión es manual: el técnico elige el tipo de nodo. La ar
 - **Borrar un elemento vinculado:** sus nodos **no se borran**. El vínculo queda huérfano y aparece en los pendientes del técnico, que decide si los borra o los vincula a otro elemento. Un cambio visual nunca borra lógica sin confirmación.
 - **Borrar un nodo vinculado:** el elemento sigue en el tablero y vuelve a ser documentación, con un aviso.
 
+### Panel del paso
+
+Al seleccionar un elemento del tablero, a la derecha se abre su panel (ADR-0017). Comparte el lugar con el asistente: hay un panel por vez, el del paso tapa al asistente sin cerrarlo, y al cerrar el del paso el asistente vuelve si estaba abierto.
+
+- **Paso vinculado:** el texto del paso como título, su estado (insignia con ícono y texto), un **flujo chico** con sus nodos (el lienzo técnico en modo compacto, con la cámara en esos nodos y sin minimapa), debajo el inspector del nodo elegido y los problemas de esos nodos. El flujo chico no cambia la forma del flujo (agregar, mover o conectar nodos se hace en grande); el inspector sí edita.
+- **Paso sin lógica, dentro de un proceso:** explica en lenguaje de negocio que es documentación y ofrece **«Convertir en paso automatizado»** (el mismo diálogo de conversión).
+- **Proceso (marco):** su flujo completo, su cobertura («2 de 5 pasos en construcción») y todos sus problemas.
+- **«Abrir en grande»** abre la vista técnica en ese nodo (o en el flujo, para un proceso). Por debajo de 768 px no está disponible y lo explica.
+- **`Esc`** cierra el panel y devuelve el foco al elemento del tablero. Seleccionar otro elemento lo vuelve a abrir.
+- Un elemento suelto (fuera de un marco) o una selección de varios no abren panel.
+
 ### Navegación entre vistas
 
-- Desde un paso del tablero: **"Ver en vista técnica"** abre el flujo enfocado en sus nodos.
+- Desde un paso del tablero: el **panel del paso** muestra su lógica; **"Ver en vista técnica"** (en la barra del elemento) y «Abrir en grande» abren el flujo en grande, enfocado en sus nodos.
 - Desde un nodo: **"Ver en el tablero"** abre el tablero centrado en su elemento.
 - Desde una ejecución: se puede ver recorrida sobre el tablero, usando la foto del tablero guardada en esa versión.
 

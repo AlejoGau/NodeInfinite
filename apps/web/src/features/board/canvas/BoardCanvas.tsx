@@ -30,6 +30,7 @@ import type { BoardStore, GeometryUpdate } from '../model/board-store';
 import { createElement, type NewElementKind } from '../model/element-factory';
 import { absoluteRect, cascadePoint, findFrameAt, type Point, type Rect } from '../model/geometry';
 import { BoardUiContext, type BoardUi } from './board-ui-context';
+import { boardUndoToastAction } from './board-undo-toast';
 import { BoardToolbar, TOOL_SHORTCUTS } from './BoardToolbar';
 import { isElementSide, toFlowEdges, toFlowNodes, type BoardEdge, type BoardNode } from './flow-adapter';
 import { boardNodeTypes } from './nodes';
@@ -160,10 +161,10 @@ export function BoardCanvas({
           ? t('board.toast.deletedOne')
           : t('board.toast.deletedMany', { count: removed });
       showToast(message, {
-        action: { label: t('board.toast.undo'), onAction: () => store.undo() },
+        action: boardUndoToastAction({ store, history, label: t('board.toast.undo'), showToast }),
       });
     },
-    [store, showToast, steps],
+    [store, showToast, steps, history],
   );
 
   const viewportCenter = useCallback((): Point => {
@@ -292,18 +293,18 @@ export function BoardCanvas({
         if (!store.requestAutomation(id, note)) return;
         showToast(t('conversion.toast.requested'), {
           tone: 'success',
-          action: { label: t('conversion.toast.undo'), onAction: () => store.undo() },
+          action: boardUndoToastAction({ store, history, label: t('conversion.toast.undo'), showToast }),
         });
       },
       cancelAutomationRequest: (id) => {
         if (!store.cancelAutomationRequest(id)) return;
         showToast(t('conversion.toast.requestRemoved'), {
-          action: { label: t('conversion.toast.undo'), onAction: () => store.undo() },
+          action: boardUndoToastAction({ store, history, label: t('conversion.toast.undo'), showToast }),
         });
       },
       notifyOutsideFrame: () => showToast(t('conversion.outsideFrame')),
     }),
-    [editingId, connectFromId, store, removeWithUndo, steps, showToast],
+    [editingId, connectFromId, store, removeWithUndo, steps, showToast, history],
   );
 
   // ---------- Eventos del lienzo ----------

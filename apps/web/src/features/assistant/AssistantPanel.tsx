@@ -35,6 +35,8 @@ type AssistantPanelProps = {
   /** Agrega el borrador al tablero y devuelve el id del marco creado. */
   onAcceptDraft: (draft: ProcessDraft) => string;
   onShowElement: (elementId: string) => void;
+  /** Al montarse, el foco va al campo del mensaje. No, si vuelve solo porque se cerró el panel del paso. */
+  autoFocus?: boolean;
 };
 
 /** Panel desplegable del asistente: se le cuentan procesos y los dibuja en el tablero. */
@@ -47,6 +49,7 @@ export function AssistantPanel({
   onClose,
   onAcceptDraft,
   onShowElement,
+  autoFocus = true,
 }: AssistantPanelProps) {
   const [input, setInput] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -55,9 +58,10 @@ export function AssistantPanel({
   const hintId = `${inputId}-hint`;
   const { messages, pending } = conversation;
 
+  const [focusOnMount] = useState(autoFocus);
   useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
+    if (focusOnMount) inputRef.current?.focus();
+  }, [focusOnMount]);
 
   // Siempre a la vista el último mensaje.
   useEffect(() => {

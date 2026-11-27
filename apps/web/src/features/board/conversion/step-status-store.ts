@@ -36,6 +36,8 @@ export type BoardHistory = {
   readonly canRedo: boolean;
   undo(): void;
   redo(): void;
+  /** El «Deshacer» de un aviso: solo si lo último de la historia es de `targetId` y `isLatest` lo confirma. */
+  undoIfLatest(targetId: string, isLatest: () => boolean): boolean;
 };
 
 /**

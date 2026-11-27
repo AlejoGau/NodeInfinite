@@ -66,7 +66,7 @@ export const flowEditorMessages = {
   'flowEditor.palette.actions': 'Acciones',
   'flowEditor.palette.action.fitView': 'Ver todo',
   'flowEditor.palette.action.showProblems': 'Ver problemas',
-  'flowEditor.palette.action.goToBoard': 'Ir a la vista negocio',
+  'flowEditor.palette.action.goToBoard': 'Volver al tablero',
   'flowEditor.palette.action.connectExisting': 'Conectar con un nodo que ya existe…',
   'flowEditor.palette.empty':
     'No encontramos «{query}». Probá con otras palabras, como «email», «esperar» o «decidir».',

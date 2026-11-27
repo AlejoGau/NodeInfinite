@@ -191,23 +191,25 @@ El movimiento explica qué pasó (de dónde vino algo, qué cambió); no es deco
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ Org ▾ / Espacio ▾ / Turnos   [ Negocio | Técnica ]   ●●○   [Publicar]    │
+│ Org ▾ / Espacio ▾ / Turnos                            ●●○   [Publicar]    │
 ├────┬─────────────────────────────────────────────────────┬───────────────┤
 │ Pr │                                                     │ Panel         │
 │ Ba │                                                     │ contextual    │
-│ Ej │                     LIENZO                          │ (detalle del  │
-│ Cr │                                                     │  paso o       │
-│ Cf │                                                     │  inspector    │
-│    │                                                     │  del nodo)    │
+│ Ej │                     TABLERO                         │ (panel del    │
+│ Cr │                                                     │  paso: flujo  │
+│ Cf │                                                     │  chico e      │
+│    │                                                     │  inspector)   │
 │    ├─────────────────────────────────────────────────────┤               │
-│    │ Panel inferior (técnica): pruebas · diagnósticos     │               │
+│    │ (en grande) Panel inferior: pruebas · diagnósticos   │               │
 └────┴─────────────────────────────────────────────────────┴───────────────┘
 ```
 
-- **Barra superior:** organización y espacio, migas del proceso, selector de vista **Negocio | Técnica** (control segmentado), presencia de los demás usuarios, publicar (solo técnicos) y bandeja con contador.
+- **Barra superior:** organización y espacio, migas del proceso, presencia de los demás usuarios, publicar (solo técnicos) y bandeja con contador.
 - **Riel izquierdo:** Procesos (Pr), Bandeja (Ba), Ejecuciones (Ej), Credenciales (Cr), Configuración (Cf). Ícono más etiqueta visible al expandir, y tooltip al colapsar.
-- **Panel derecho, contextual:** en la vista negocio muestra el detalle del paso (estado, ejecuciones de hoy, tareas pendientes, "Quiero que esto se haga solo"); en la técnica, el inspector del nodo.
-- **Panel inferior (solo vista técnica):** resultados de prueba y diagnósticos.
+- **Una sola pantalla ([ADR-0017](adr/0017-una-pantalla-con-panel-del-paso.md)):** el tablero. No hay selector de vista en la barra superior.
+- **Panel derecho, contextual:** el **panel del paso**. Al seleccionar un paso muestra su estado, un flujo chico con sus nodos (sin minimapa), el inspector del nodo elegido y sus problemas; si el paso no tiene lógica, lo explica y ofrece convertirlo; al seleccionar un marco, el flujo completo del proceso y su cobertura. En el título se dice «paso»; dentro del flujo chico, los nodos con su nombre. Comparte el lugar con el asistente: uno por vez (abrir el asistente cierra el del paso; al cerrar el del paso, el asistente vuelve si estaba abierto). `Esc` lo cierra y devuelve el foco al elemento del tablero.
+- **«Abrir en grande»:** desde el panel, la vista técnica a pantalla completa, con «Volver al tablero» en la barra superior. Por debajo de 768 px queda con `aria-disabled` y explica por qué.
+- **Panel inferior (solo en grande):** resultados de prueba y diagnósticos.
 
 **Todo tiene URL y el botón "atrás" funciona como se espera:**
 
@@ -255,7 +257,7 @@ El movimiento explica qué pasó (de dónde vino algo, qué cambió); no es deco
 
 - **Proceso vacío:** se ofrecen plantillas del rubro o "Dibujar desde cero", con una guía de tres pasos: dibujá los pasos, unilos con flechas, marcá lo que querés automatizar.
 - **Pedir una automatización:** desde la barra del elemento seleccionado («Quiero que esto se haga solo», con una nota opcional). Fuera de un marco, el botón queda con `aria-disabled` y explica que hay que ponerlo dentro de un proceso.
-- **Cambio de vista:** en la barra superior, el control segmentado «Negocio | Técnica» (enlaces reales, `aria-current` en el activo) y, en la vista técnica, el selector de proceso con el color del proceso, el mismo del marco (`PROCESS_HUES`).
+- **Del tablero a la lógica:** seleccionar el paso abre su panel; «Abrir en grande» lleva a `/p/:processId/flow?node=` y «atrás» vuelve al tablero con el mismo paso seleccionado y su panel abierto (la URL del tablero se reemplaza antes por `?element=`). En grande, la barra superior tiene «Volver al tablero» y el selector de proceso con el color del proceso, el mismo del marco (`PROCESS_HUES`).
 
 ## Vista técnica
 

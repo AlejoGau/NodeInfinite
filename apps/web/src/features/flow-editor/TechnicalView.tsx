@@ -6,7 +6,6 @@ import type {
   ParameterPath,
   ProcessId,
 } from '@nodeinfinite/contracts';
-import { suggestEdgesFromConnectors } from '@nodeinfinite/flow-rules';
 import { ReactFlowProvider, useReactFlow, type Viewport } from '@xyflow/react';
 import { CircleX, Loader2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -26,7 +25,6 @@ import {
   applyDiagnosticFix,
   bindingLabels as computeBindingLabels,
   elementLabel,
-  processSteps,
   useFlowDocument,
   useFlowSnapshot,
   type FlowSnapshot,
@@ -36,10 +34,10 @@ import { useNodeCatalog } from '../node-catalog';
 import { FlowActions } from './actions/FlowActions';
 import { FlowCanvas, type FlowFocusRequest } from './canvas/FlowCanvas';
 import { NodeInspector, SelectionSummary, type InspectorFocus } from './inspector/NodeInspector';
-import { buildBoardContext } from './model/board-context';
+import { useInspectorBoard } from './inspector/use-inspector-board';
 import { addNodeFromPalette, deleteWithUndo, describeCommandFailure } from './model/canvas-commands';
-import { FlowValidationService, useFlowValidation } from './model/flow-validation-service';
 import { computePendingItems } from './model/pending-items';
+import { useLiveValidation } from './model/use-live-validation';
 import { ConnectionsDialog, type ConnectionsTab } from './palette/ConnectionsDialog';
 import { NodePalette } from './palette/NodePalette';
 import type { PaletteRequest, PaletteResult } from './palette/palette-model';
@@ -180,25 +178,7 @@ function TechnicalEditor({
   const canvasRef = useRef<HTMLDivElement>(null);
   const conversion = useBoardConversion();
 
-  // La validación vive lo que vive la vista: escucha desde el efecto (start) hasta su limpieza (dispose), así una
-  // instancia descartada por el montaje doble de StrictMode nunca queda suscrita.
-  const [service] = useState(
-    () =>
-      new FlowValidationService({
-        store,
-        catalog,
-        getBoardContext: () => buildBoardContext(boardStore.getSnapshot(), processId),
-      }),
-  );
-  useEffect(() => {
-    service.start();
-    const unsubscribe = boardStore.subscribe(() => service.refresh());
-    return () => {
-      unsubscribe();
-      service.dispose();
-    };
-  }, [service, boardStore]);
-  const validation = useFlowValidation(service);
+  const { service, validation } = useLiveValidation({ store, catalog, boardStore, processId });
 
   const [initial] = useState(() => initialFocusFor(store.getSnapshot(), focusNodeId));
   const [selectedNodeIds, setSelectedNodeIds] = useState<readonly NodeId[]>(() =>
@@ -309,32 +289,13 @@ function TechnicalEditor({
     [board, snapshot, processId, validation],
   );
   const labels = useMemo(() => computeBindingLabels(board, snapshot), [board, snapshot]);
-  const unboundSteps = useMemo(() => {
-    const bound = new Set(snapshot.definition.bindings.map((binding) => binding.elementId));
-    return processSteps(board, processId, bound)
-      .filter((element) => !bound.has(element.id))
-      .map((element) => ({ id: element.id, label: elementLabel(element) }));
-  }, [board, snapshot, processId]);
-  const inspectedBinding =
-    inspectorNodeId === null ? undefined : snapshot.bindingByNodeId.get(inspectorNodeId);
-  const inspectorBoard = useMemo(
-    () => ({
-      label: (elementId: string) => {
-        const element = board.elementsById.get(elementId);
-        return element ? elementLabel(element) : undefined;
-      },
-      unboundSteps,
-      suggestedEdges: inspectedBinding
-        ? suggestEdgesFromConnectors({
-            elementId: inspectedBinding.elementId,
-            connectors: board.connectors,
-            definition: snapshot.definition,
-            catalog,
-          })
-        : [],
-    }),
-    [board, unboundSteps, inspectedBinding, snapshot, catalog],
-  );
+  const { unboundSteps, inspectorBoard } = useInspectorBoard({
+    board,
+    snapshot,
+    processId,
+    catalog,
+    inspectorNodeId,
+  });
   const hasTrigger = snapshot.definition.nodes.some(
     (node) => catalog.getNodeType(node.type, node.typeVersion)?.category === 'trigger',
   );

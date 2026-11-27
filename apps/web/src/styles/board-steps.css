@@ -25,6 +25,12 @@
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.12);
 }
 
+.nf-step-badge-inline {
+  position: static;
+  max-width: 100%;
+  box-shadow: none;
+}
+
 .nf-step-badge-requested {
   background: var(--palette-orange-700);
   color: var(--canvas-on-accent);

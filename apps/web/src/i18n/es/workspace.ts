@@ -1,10 +1,31 @@
-/** Cambio de vista, selector de proceso y estados de la vista técnica (docs/12 §9.7, §10.1, §10.2 y §10.8). */
+/**
+ * Panel del paso, selector de proceso y estados de la vista técnica en grande (ADR-0017; docs/12 §9.7, §10.1, §10.2 y
+ * §10.8).
+ */
 export const workspaceMessages = {
-  // Cambio de vista
-  'workspace.view.label': 'Vista',
-  'workspace.view.board': 'Negocio',
-  'workspace.view.flow': 'Técnica',
-  'workspace.view.flowUnavailable': 'La vista técnica necesita una pantalla más grande',
+  // Vista en grande
+  'workspace.backToBoard': 'Volver al tablero',
+
+  // Panel del paso (ADR-0017)
+  'workspace.stepPanel.stepLabel': 'Detalle del paso',
+  'workspace.stepPanel.processLabel': 'Detalle del proceso',
+  'workspace.stepPanel.kindStep': 'Paso',
+  'workspace.stepPanel.kindProcess': 'Proceso',
+  'workspace.stepPanel.close': 'Cerrar el panel',
+  'workspace.stepPanel.openLarge': 'Abrir en grande',
+  'workspace.stepPanel.openLargeUnavailable': 'La vista en grande necesita una pantalla más grande',
+  'workspace.stepPanel.stepFlowHeading': 'Lo que hace este paso',
+  'workspace.stepPanel.processFlowHeading': 'El flujo del proceso',
+  'workspace.stepPanel.inspectorHint': 'Elegí un nodo del flujo para ver y cambiar su configuración.',
+  'workspace.stepPanel.problemsHeading': 'Problemas',
+  'workspace.stepPanel.unbound.title': 'Este paso todavía no se hace solo',
+  'workspace.stepPanel.unbound.body':
+    'Por ahora es documentación: cuenta lo que alguien hace a mano. Si lo convertís en un paso automatizado, elegís qué tiene que hacer y lo configurás acá mismo.',
+  'workspace.stepPanel.unbound.requestedBody':
+    'Alguien pidió que este paso se haga solo. Convertilo en un paso automatizado para elegir qué tiene que hacer.',
+  'workspace.stepPanel.emptyFlow.title': 'Este proceso todavía no tiene lógica',
+  'workspace.stepPanel.emptyFlow.body':
+    'Elegí uno de sus pasos en el tablero y convertilo en un paso automatizado para empezar.',
 
   // Selector de proceso
   'workspace.process.label': 'Proceso',
@@ -31,7 +52,7 @@ export const workspaceMessages = {
   'workspace.tooSmall.title': 'La vista técnica necesita una pantalla más grande.',
   'workspace.tooSmall.body':
     'Desde una computadora, o una tablet en horizontal, vas a poder ver y editar el flujo.',
-  'workspace.tooSmall.goToBoard': 'Ir a la vista negocio',
+  'workspace.tooSmall.goToBoard': 'Volver al tablero',
 
   // Vista técnica
   'workspace.heading': 'Vista técnica: «{name}»',

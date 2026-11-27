@@ -19,6 +19,12 @@ import { undoManagerTarget, type UndoTarget } from '../../../shared/undo';
 /** Origen de los cambios de este usuario. Solo estos entran en deshacer/rehacer (no la carga desde disco). */
 export const LOCAL_ORIGIN = 'nodeinfinite:local-edit';
 
+/** El id de la historia del tablero en el UndoCoordinator. */
+export const BOARD_UNDO_TARGET_ID = 'board';
+
+/** Un paso de la historia del tablero: lo guarda un aviso con «Deshacer» para no deshacer otra cosa. Opaco. */
+export type BoardHistoryStep = { readonly item: unknown };
+
 export type BoardSnapshot = {
   /** Marcos primero: el lienzo necesita a los padres antes que a sus hijos. */
   readonly elements: readonly BoardElement[];
@@ -226,9 +232,27 @@ export class BoardStore {
     this.undoManager.redo();
   }
 
+  /** El último paso de la historia: llamarlo justo después de la acción que muestra el aviso. */
+  latestStep(): BoardHistoryStep | null {
+    const item: unknown = this.undoManager.undoStack.at(-1);
+    return item === undefined ? null : { item };
+  }
+
+  /** False si después hubo otros cambios en el tablero, o si el paso ya se deshizo. */
+  isLatestStep(step: BoardHistoryStep | null): boolean {
+    return step !== null && this.undoManager.undoStack.at(-1) === step.item;
+  }
+
+  /** El «Deshacer» de un aviso sin coordinador: deshace el paso solo si sigue siendo el último. */
+  undoStep(step: BoardHistoryStep | null): boolean {
+    if (!this.isLatestStep(step)) return false;
+    this.undoManager.undo();
+    return true;
+  }
+
   /** Adaptador para el UndoCoordinator de la vista negocio. Emite 'added' solo con acciones nuevas del usuario. */
   undoTarget(): UndoTarget {
-    return undoManagerTarget({ id: 'board', manager: this.undoManager });
+    return undoManagerTarget({ id: BOARD_UNDO_TARGET_ID, manager: this.undoManager });
   }
 
   /** Olvida la historia de deshacer: por ejemplo, después de cargar el documento desde el disco. */

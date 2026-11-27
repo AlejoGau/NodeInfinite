@@ -1,9 +1,9 @@
 import type { BusinessProfile, NodeId, ProcessDraft, ProcessId } from '@nodeinfinite/contracts';
 import { ReactFlowProvider, type Viewport } from '@xyflow/react';
-import { Loader2, MonitorSmartphone, SearchX } from 'lucide-react';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { ArrowLeft, Loader2, MonitorSmartphone, SearchX } from 'lucide-react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
-import { formatRoute, type Route, type WorkspaceView } from '../../app/navigation';
+import type { Route } from '../../app/navigation';
 import { useRoute } from '../../app/use-route';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -22,17 +22,21 @@ import { OllamaAssistant } from '../assistant/local-ai/ollama-assistant';
 import { useAssistantConversation } from '../assistant/use-assistant-conversation';
 import { LOCAL_AI_BASE_URL, useLocalModel } from '../assistant/use-local-model';
 import { BoardCanvas, type FocusRequest } from '../board/canvas/BoardCanvas';
+import { boardUndoToastAction } from '../board/canvas/board-undo-toast';
 import {
   ConvertElementDialog,
   StepStatusStore,
   useBoardConversion,
   type BoardHistory,
+  type BoardStepsApi,
   type ConversionHistory,
 } from '../board/conversion';
 import { findFreeOrigin } from '../board/model/geometry';
 import { layoutProcessDraft, type ProcessLayout } from '../board/model/process-layout';
+import type { BoardSnapshot } from '../board/model/board-store';
 import { useBoardSnapshot, useLocalBoardStore } from '../board/use-board';
 import {
+  elementLabel,
   FlowDocumentRegistry,
   FlowRegistryProvider,
   indexedDbFlowPersistence,
@@ -53,8 +57,9 @@ import {
 import { NoProcessesState } from './NoProcessesState';
 import { chooseProcess, listProcesses, processOfElement } from './process-list';
 import { ProcessSelector } from './ProcessSelector';
+import { StepPanel } from './StepPanel';
+import { sameStepPanelTarget, stepPanelTargetFor, type StepPanelTarget } from './step-panel-target';
 import { TopBar } from './TopBar';
-import { ViewSwitch } from './ViewSwitch';
 
 /** Por ahora hay un solo espacio de trabajo, local. Con cuentas, cada organización tendrá los suyos. */
 const LOCAL_WORKSPACE_ID = 'local';
@@ -63,9 +68,12 @@ const LAST_PROCESS_KEY = 'nodeinfinite.flow.lastProcessId';
 const PANEL_EXIT_MS = 200;
 const BOARD_VIEWPORT_KEY = 'board';
 
-// La vista técnica (lienzo de nodos, inspector y expresiones) se descarga recién cuando se abre.
+// La lógica (lienzo de nodos, inspector y expresiones) se descarga recién cuando se abre: en grande o en el panel.
 const TechnicalView = lazy(() =>
   import('../flow-editor/TechnicalView').then((module) => ({ default: module.TechnicalView })),
+);
+const StepLogic = lazy(() =>
+  import('../flow-editor/step-panel/StepLogic').then((module) => ({ default: module.StepLogic })),
 );
 
 function industryOf(profile: BusinessProfile): string | undefined {
@@ -86,8 +94,8 @@ type HomeScreenProps = {
 };
 
 /**
- * La pantalla de trabajo (docs/12-vista-tecnica.md §9.10): la vista negocio (el tablero y el asistente) y la vista
- * técnica (el flujo de un proceso), con el registro de flujos y el catálogo compartidos por las dos.
+ * La pantalla de trabajo (ADR-0017): el tablero, con el asistente y el panel del paso a la derecha. La vista técnica
+ * a pantalla completa («Abrir en grande», /p/:id/flow) comparte con el panel el registro de flujos y el catálogo.
  */
 export function HomeScreen({
   profile,
@@ -117,6 +125,33 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, index) => id === b[index]);
 }
 
+/** El paso del tablero vinculado a ese nodo, para volver de la vista en grande con su panel abierto. */
+function stepOfNode(
+  board: BoardSnapshot,
+  steps: BoardStepsApi,
+  processId: ProcessId,
+  nodeId: NodeId | null,
+): string | null {
+  if (nodeId === null) return null;
+  for (const element of board.elements) {
+    if (element.kind === 'frame' || element.frameId !== processId) continue;
+    if (steps.getStatus(element.id)?.nodeIds.includes(nodeId) === true) return element.id;
+  }
+  return null;
+}
+
+/** El elemento del tablero con ese id, dentro de `container` (el panel tiene su propio lienzo). */
+function boardElement(container: HTMLElement | null, elementId: string): HTMLElement | null {
+  const elements = container?.querySelectorAll<HTMLElement>('.react-flow__node') ?? [];
+  for (const element of elements) if (element.dataset.id === elementId) return element;
+  return null;
+}
+
+function processName(board: BoardSnapshot, processId: ProcessId): string {
+  const frame = board.elementsById.get(processId);
+  return frame ? elementLabel(frame) : t('ui.flow.unnamedProcess');
+}
+
 type WorkspaceProps = {
   profile: BusinessProfile;
   registry: FlowDocumentRegistry;
@@ -139,7 +174,12 @@ function Workspace({ profile, registry, onStarterTemplateEvent }: WorkspaceProps
   useEffect(() => undo.register(store.undoTarget()), [undo, store]);
   const undoState = useSyncExternalStore(undo.subscribe, undo.getSnapshot, undo.getSnapshot);
   const history = useMemo<BoardHistory>(
-    () => ({ ...undoState, undo: () => void undo.undo(), redo: () => void undo.redo() }),
+    () => ({
+      ...undoState,
+      undo: () => void undo.undo(),
+      redo: () => void undo.redo(),
+      undoIfLatest: (targetId, isLatest) => undo.undoIfLatest(targetId, isLatest),
+    }),
     [undoState, undo],
   );
 
@@ -170,36 +210,37 @@ function Workspace({ profile, registry, onStarterTemplateEvent }: WorkspaceProps
     [navigate],
   );
 
+  /**
+   * «Abrir en grande»: la URL del tablero se reemplaza por una con el elemento, así «atrás» vuelve al tablero con ese
+   * elemento seleccionado y su panel abierto.
+   */
+  const openInLarge = useCallback(
+    (processId: ProcessId, elementId: string, nodeId: NodeId | null) => {
+      navigate({ view: 'board', processId, elementId }, { replace: true });
+      navigate({ view: 'flow', processId, nodeId });
+    },
+    [navigate],
+  );
+
   useEffect(() => {
     steps.setActions({
       convert: conversion.start,
       showInTechnicalView: (elementId) => {
         const info = steps.api.getStatus(elementId);
-        if (info) goToFlow(info.processId, info.nodeIds[0] ?? null);
+        if (info) openInLarge(info.processId, elementId, info.nodeIds[0] ?? null);
       },
-      openProcessFlow: (frameId) => goToFlow(processOfElement(store.getSnapshot(), frameId)),
+      openProcessFlow: (frameId) => {
+        const processId = processOfElement(store.getSnapshot(), frameId);
+        if (processId !== null) openInLarge(processId, frameId, null);
+      },
     });
-  }, [steps, conversion.start, goToFlow, store]);
+  }, [steps, conversion.start, openInLarge, store]);
 
   const [boardSelection, setBoardSelection] = useState<readonly string[]>([]);
   const onBoardSelection = useCallback(
     (ids: readonly string[]) => setBoardSelection((current) => (sameIds(current, ids) ? current : ids)),
     [],
   );
-
-  /** A qué proceso lleva «Técnica» (§10.1). */
-  const flowTarget = (): ProcessId | null =>
-    chooseProcess({
-      board,
-      selectedElementIds: route.view === 'board' ? boardSelection : [],
-      routeProcessId: route.processId,
-      lastProcessId: readString(LAST_PROCESS_KEY),
-    });
-
-  const onNavigate = (view: WorkspaceView) => {
-    if (view === 'flow') goToFlow(flowTarget());
-    else goToBoard(route.processId);
-  };
 
   // «/flow» sin proceso: se elige uno y se reemplaza la URL.
   const boardReady = status !== 'loading';
@@ -224,6 +265,16 @@ function Workspace({ profile, registry, onStarterTemplateEvent }: WorkspaceProps
     if (flowProcess !== null) writeString(LAST_PROCESS_KEY, flowProcess);
   }, [flowProcess]);
 
+  /** «Volver al tablero» desde la vista en grande: con el paso del nodo elegido (o el proceso) y su panel. */
+  const backToBoard = () => {
+    if (flowProcess === null) {
+      goToBoard(route.processId);
+      return;
+    }
+    const nodeId = route.view === 'flow' ? route.nodeId : null;
+    goToBoard(flowProcess, stepOfNode(board, steps.api, flowProcess, nodeId) ?? flowProcess);
+  };
+
   // ---------- Cámara y encuadre ----------
 
   // La cámara de cada vista se recuerda en memoria: al volver, se ve lo mismo que se dejó. No dispara renders.
@@ -240,19 +291,58 @@ function Workspace({ profile, registry, onStarterTemplateEvent }: WorkspaceProps
     setBoardFocus({ route, request: boardFocusFor(route, nonce) ?? boardFocus.request });
   }
   const showElement = useCallback(
-    (elementId: string) =>
+    (elementId: string, select = false) =>
       setBoardFocus((current) => ({
         route: current.route,
-        request: { elementId, nonce: (current.request?.nonce ?? 0) + 1 },
+        request: { elementId, nonce: (current.request?.nonce ?? 0) + 1, ...(select && { select }) },
       })),
     [],
   );
 
+  // ---------- Panel del paso (ADR-0017) ----------
+
+  // Se abre con la selección (un paso dentro de un proceso, o un marco). Cerrarlo lo descarta para esa selección: la
+  // misma lista (onBoardSelection conserva la referencia) lo deja cerrado; seleccionar otra cosa lo vuelve a abrir.
+  const mainRef = useRef<HTMLElement>(null);
+  const panelTarget = useMemo(() => stepPanelTargetFor(board, boardSelection), [board, boardSelection]);
+  const [dismissedSelection, setDismissedSelection] = useState<readonly string[] | null>(null);
+  const stepPanelVisible =
+    route.view === 'board' &&
+    status !== 'loading' &&
+    panelTarget !== null &&
+    dismissedSelection !== boardSelection;
+  const stepPanelPresence = usePresence(stepPanelVisible, PANEL_EXIT_MS);
+  // Lo último que se mostró: queda mientras el panel sale con su animación.
+  const [shownTarget, setShownTarget] = useState<StepPanelTarget | null>(null);
+  // Si el asistente vuelve porque se cerró el panel del paso, no le saca el foco al tablero.
+  const [focusAssistantOnOpen, setFocusAssistantOnOpen] = useState(true);
+  if (stepPanelVisible && !sameStepPanelTarget(shownTarget, panelTarget)) {
+    setShownTarget(panelTarget);
+    setFocusAssistantOnOpen(false);
+  }
+
+  const closeStepPanel = () => {
+    setDismissedSelection(boardSelection);
+    if (shownTarget !== null) boardElement(mainRef.current, shownTarget.id)?.focus({ preventScroll: true });
+  };
+
   // ---------- Asistente ----------
 
+  // A la derecha hay un panel por vez: el del paso tapa al asistente sin cerrarlo, y abrir el asistente cierra el del
+  // paso. Al cerrar el del paso, el asistente vuelve si estaba abierto.
   const [assistantOpen, setAssistantOpen] = useState(() => readString(ASSISTANT_OPEN_KEY) !== 'false');
   const showAssistant = route.view === 'board';
-  const assistantPresence = usePresence(assistantOpen && showAssistant, PANEL_EXIT_MS);
+  const assistantVisible = assistantOpen && showAssistant && !stepPanelVisible;
+  const assistantPresence = usePresence(assistantVisible, PANEL_EXIT_MS);
+  const openAssistant = useCallback(() => {
+    setDismissedSelection(boardSelection);
+    setFocusAssistantOnOpen(true);
+    setAssistantOpen(true);
+  }, [boardSelection]);
+  const toggleAssistant = () => {
+    if (assistantVisible) setAssistantOpen(false);
+    else openAssistant();
+  };
   const localModel = useLocalModel();
   const selectedModel = localModel.status.state === 'available' ? localModel.status.selected : null;
   const assistant = useMemo(
@@ -281,11 +371,11 @@ function Workspace({ profile, registry, onStarterTemplateEvent }: WorkspaceProps
       showElement(layout.frame.id);
       showToast(message, {
         tone: 'success',
-        action: { label: t('board.toast.undo'), onAction: () => store.undo() },
+        action: boardUndoToastAction({ store, history, label: t('board.toast.undo'), showToast }),
       });
       return layout;
     },
-    [store, showElement, showToast],
+    [store, showElement, showToast, history],
   );
   const acceptDraft = useCallback(
     (draft: ProcessDraft): string =>
@@ -305,7 +395,7 @@ function Workspace({ profile, registry, onStarterTemplateEvent }: WorkspaceProps
   });
   const chooseStart = (choice: StarterChoice) => {
     starter.choose(choice);
-    if (choice === 'assistant') setAssistantOpen(true);
+    if (choice === 'assistant') openAssistant();
     if (choice === 'example' && starter.template !== null) {
       const { draft } = starter.template;
       const layout = drawDraft(draft, t('starterTemplate.toast.added', { name: draft.name }));
@@ -320,20 +410,23 @@ function Workspace({ profile, registry, onStarterTemplateEvent }: WorkspaceProps
     ...process,
     nodeCount: steps.getNodeCount(process.id),
   }));
-  const navigation = (
-    <>
-      <ViewSwitch
-        view={route.view}
-        boardHref={formatRoute({ view: 'board', processId: route.processId, elementId: null })}
-        flowHref={formatRoute({ view: 'flow', processId: flowTarget(), nodeId: null })}
-        flowAvailable={flowAvailable}
-        onNavigate={onNavigate}
-      />
-      {route.view === 'flow' && processes.length > 0 && (
-        <ProcessSelector processes={processes} value={flowProcess} onChange={(id) => goToFlow(id)} />
-      )}
-    </>
-  );
+  // En el tablero no hay cambio de vista (ADR-0017); en grande, la vuelta al tablero y el selector de proceso.
+  const navigation =
+    route.view === 'flow' ? (
+      <>
+        <Button
+          size="sm"
+          variant="secondary"
+          icon={<ArrowLeft aria-hidden="true" size={16} />}
+          onClick={backToBoard}
+        >
+          {t('workspace.backToBoard')}
+        </Button>
+        {processes.length > 0 && (
+          <ProcessSelector processes={processes} value={flowProcess} onChange={(id) => goToFlow(id)} />
+        )}
+      </>
+    ) : undefined;
 
   const conversionProcess =
     conversion.elementId === null ? null : processOfElement(board, conversion.elementId);
@@ -343,14 +436,14 @@ function Workspace({ profile, registry, onStarterTemplateEvent }: WorkspaceProps
       <TopBar
         businessName={profile.businessName}
         subtitle={industryOf(profile)}
-        assistantOpen={assistantOpen}
-        onToggleAssistant={() => setAssistantOpen((open) => !open)}
+        assistantOpen={assistantVisible}
+        onToggleAssistant={toggleAssistant}
         navigation={navigation}
         showAssistantToggle={showAssistant}
         actionsSlotRef={route.view === 'flow' ? setTopBarSlot : undefined}
       />
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <main className="relative min-w-0 flex-1">
+        <main ref={mainRef} className="relative min-w-0 flex-1">
           {status === 'loading' ? (
             <div role="status" className="grid h-full place-items-center text-muted-foreground">
               <span className="flex items-center gap-2">
@@ -363,7 +456,7 @@ function Workspace({ profile, registry, onStarterTemplateEvent }: WorkspaceProps
               <BoardCanvas
                 store={store}
                 focusRequest={boardFocus.request}
-                onOpenAssistant={() => setAssistantOpen(true)}
+                onOpenAssistant={openAssistant}
                 history={history}
                 steps={steps.api}
                 initialViewport={viewports.get(BOARD_VIEWPORT_KEY) ?? null}
@@ -378,7 +471,7 @@ function Workspace({ profile, registry, onStarterTemplateEvent }: WorkspaceProps
                 title={t('workspace.tooSmall.title')}
                 body={t('workspace.tooSmall.body')}
                 actions={
-                  <Button onClick={() => goToBoard(route.processId)}>
+                  <Button onClick={backToBoard}>
                     {t('workspace.tooSmall.goToBoard')}
                   </Button>
                 }
@@ -412,11 +505,37 @@ function Workspace({ profile, registry, onStarterTemplateEvent }: WorkspaceProps
                   navigate({ view: 'flow', processId: flowProcess, nodeId }, { replace: true })
                 }
                 onShowInBoard={(elementId) => goToBoard(flowProcess, elementId)}
-                onGoToBoard={() => goToBoard(flowProcess)}
+                onGoToBoard={backToBoard}
               />
             </Suspense>
           )}
         </main>
+        {stepPanelPresence.mounted && shownTarget !== null && (
+          <StepPanel
+            key={`${shownTarget.kind}:${shownTarget.id}`}
+            presence={stepPanelPresence.state}
+            target={shownTarget}
+            board={board}
+            steps={steps.api}
+            openLargeAvailable={flowAvailable}
+            onClose={closeStepPanel}
+            onOpenLarge={(nodeId) => openInLarge(shownTarget.processId, shownTarget.id, nodeId)}
+            onConvert={conversion.start}
+            renderLogic={(scope) => (
+              <Suspense fallback={<FlowLoading />}>
+                <StepLogic
+                  processId={shownTarget.processId}
+                  processName={processName(board, shownTarget.processId)}
+                  boardStore={store}
+                  scope={scope}
+                  readOnly={!wideScreen}
+                  onOpenLarge={(nodeId) => openInLarge(shownTarget.processId, shownTarget.id, nodeId)}
+                  onShowInBoard={(elementId) => showElement(elementId, true)}
+                />
+              </Suspense>
+            )}
+          />
+        )}
         {assistantPresence.mounted && (
           <AssistantPanel
             presence={assistantPresence.state}
@@ -427,6 +546,7 @@ function Workspace({ profile, registry, onStarterTemplateEvent }: WorkspaceProps
             onClose={() => setAssistantOpen(false)}
             onAcceptDraft={acceptDraft}
             onShowElement={showElement}
+            autoFocus={focusAssistantOnOpen}
           />
         )}
       </div>

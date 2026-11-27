@@ -2,7 +2,7 @@
 import '../../../test/dom-setup';
 
 import { processIdSchema } from '@nodeinfinite/contracts';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ReactFlowProvider } from '@xyflow/react';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -61,7 +61,12 @@ function BoardHarness({ world, select }: { world: World; select: string }) {
   const conversion = useBoardConversion();
   const undoState = useSyncExternalStore(undo.subscribe, undo.getSnapshot);
   const history = useMemo<BoardHistory>(
-    () => ({ ...undoState, undo: () => void undo.undo(), redo: () => void undo.redo() }),
+    () => ({
+      ...undoState,
+      undo: () => void undo.undo(),
+      redo: () => void undo.redo(),
+      undoIfLatest: (targetId, isLatest) => undo.undoIfLatest(targetId, isLatest),
+    }),
     [undoState, undo],
   );
   const [focus] = useState<FocusRequest>({ elementId: select, nonce: 1, select: true });
@@ -198,5 +203,29 @@ describe('Pasos del tablero', () => {
       await screen.findByText('Elemento eliminado. Su automatización quedó pendiente de revisión.'),
     ).toBeTruthy();
     expect(world.registry.get(PROCESS).store.getSnapshot().definition.nodes).toHaveLength(1);
+  });
+
+  it('el «Deshacer» de un aviso del tablero deshace su acción si sigue siendo la última', async () => {
+    const world = renderBoard('agenda');
+    fireEvent.click(await screen.findByRole('button', { name: 'Eliminar' }));
+    const toast = (await screen.findByText('Elemento eliminado')).parentElement!;
+
+    fireEvent.click(within(toast).getByRole('button', { name: 'Deshacer' }));
+
+    await waitFor(() => expect(world.boardStore.getSnapshot().elementsById.has('agenda')).toBe(true));
+  });
+
+  it('con otra acción después, el «Deshacer» viejo no deshace otra cosa: avisa que se use Ctrl+Z', async () => {
+    const world = renderBoard('agenda');
+    fireEvent.click(await screen.findByRole('button', { name: 'Eliminar' }));
+    const toast = (await screen.findByText('Elemento eliminado')).parentElement!;
+    act(() => world.boardStore.addElements([sticky('nueva', 'Llamo al proveedor', 'turnos', 520)]));
+
+    fireEvent.click(within(toast).getByRole('button', { name: 'Deshacer' }));
+
+    expect(await screen.findByText('Ya hiciste otros cambios: usá Ctrl+Z para deshacer.')).toBeTruthy();
+    const snapshot = world.boardStore.getSnapshot();
+    expect(snapshot.elementsById.has('agenda')).toBe(false);
+    expect(snapshot.elementsById.has('nueva')).toBe(true);
   });
 });

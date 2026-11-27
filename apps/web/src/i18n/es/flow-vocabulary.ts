@@ -37,12 +37,6 @@ export const diagnosticSeverityLabels: Record<DiagnosticSeverity, string> = {
   warning: 'Advertencia',
 };
 
-/** Misma unión que WorkspaceView (app/navigation.ts). */
-export const workspaceViewLabels: Record<'board' | 'flow', string> = {
-  board: 'Negocio',
-  flow: 'Técnica',
-};
-
 /**
  * Un texto por código (docs/12-vista-tecnica.md §6.9). `{field}` y `{node}` no vienen en los params del diagnóstico:
  * los pone quien lo muestra. `{reason}`, `{expected}` y `{limit}` se traducen con los Record de abajo (`{expected}`
