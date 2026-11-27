@@ -23,6 +23,20 @@ Falta para cerrarlo:
 - Imágenes en el tablero, flechas a un punto libre, vista de lista de pasos para lectores de pantalla.
 - Editar el perfil del negocio después del cuestionario.
 
+En curso: **vista técnica** ([docs/12-vista-tecnica.md](12-vista-tecnica.md)). Está hecha la ola 1 de 4: contratos del flujo, lenguaje de expresiones y documento del flujo.
+
+### Orden de trabajo (decidido el 2026-11-27)
+
+El criterio: hoy NodeInfinite dibuja procesos pero no automatiza nada. Primero va el núcleo (que algo corra de verdad); el pulido de la vista negocio entra solo si es barato o si ya está validado con usuarios.
+
+| # | Qué | Por qué en este lugar | Cómo |
+|---|---|---|---|
+| 1 | **Terminar la vista técnica** (olas 2, 3 y 4) | Es el núcleo de la promesa del producto, "lógica real". Sin ella, el tablero es una pizarra más. | Según docs/12. |
+| 2 | **Plantilla de arranque según el cuestionario**, en paralelo con el punto 1 | Barata y con mucho impacto en la primera impresión. Le da sentido a la pregunta "¿qué querés ordenar primero?" y evita el tablero vacío. | 5 o 6 plantillas bien hechas para los casos más comunes, guardadas como `ProcessDraft` y dibujadas con `layoutProcessDraft`. El resto cae en el asistente. Se ofrecen tres caminos: "Arrancar con un ejemplo", "Contárselo al asistente" o "Dibujar desde cero", para que el dueño no acepte un proceso genérico sin pensarlo. Se mide cuántos editan la plantilla y cuántos la borran. |
+| 3 | **Probar el prototipo con 3 a 5 dueños de negocios reales** | Dice mejor que cualquier análisis si los puntos 4 y 5 valen lo que cuestan. | Sesiones guiadas, mirando dónde se traban. |
+| 4 | **Etiquetas de rol en cada paso** (versión liviana de los carriles) | Muestra quién hace cada paso, que es donde se rompen los procesos, con una fracción del costo de los carriles. | Una etiqueta de color por paso ("Recepción", "Peluquera"). Se ofrece solo si el negocio no es unipersonal (según el cuestionario). Los carriles completos van en la Fase 3, junto con las tareas humanas. |
+| 5 | **El asistente edita procesos existentes** | Es lo que convierte al asistente en una herramienta de uso diario, pero en modo básico no funciona bien y en el SaaS necesita un modelo hospedado. | Se hace después de decidir dónde corre la IA y quién la paga (ver preguntas abiertas). El asistente recibe el marco actual y devuelve un cambio (qué entra, qué sale, qué se mueve), con vista previa obligatoria antes de aplicarlo, validación de cada cambio y deshacer. |
+
 Este prototipo cambia el orden del roadmap: la experiencia de la vista negocio va antes que el motor. Lo construido no se tira: el tablero y el perfil están detrás de interfaces que después se conectan a la API y al servidor de colaboración.
 
 ## Fase 0 — Fundaciones
@@ -73,6 +87,7 @@ Este prototipo cambia el orden del roadmap: la experiencia de la vista negocio v
 - Notificaciones de tareas (email primero).
 - Nodo Formulario (disparador público).
 - Para cada y Llamar a proceso.
+- Carriles por rol completos en el tablero, conectados con la asignación de tareas humanas (evolución de las etiquetas de rol del prototipo).
 
 **Listo cuando:** el caso de la pyme (preparar el paquete) y el de alta de empleado funcionan, con tareas en la bandeja y avisos por vencimiento.
 
