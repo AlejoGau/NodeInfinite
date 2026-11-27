@@ -29,7 +29,7 @@ import {
   type BoardHistory,
 } from '../board/conversion';
 import { findFreeOrigin } from '../board/model/geometry';
-import { layoutProcessDraft } from '../board/model/process-layout';
+import { layoutProcessDraft, type ProcessLayout } from '../board/model/process-layout';
 import { useBoardSnapshot, useLocalBoardStore } from '../board/use-board';
 import {
   FlowDocumentRegistry,
@@ -43,6 +43,12 @@ import {
   useNodeCatalog,
   type NodeCatalogSource,
 } from '../node-catalog';
+import {
+  StarterChoiceDialog,
+  useStarterTemplateOffer,
+  type StarterChoice,
+  type StarterTemplateListener,
+} from '../starter-templates';
 import { NoProcessesState } from './NoProcessesState';
 import { chooseProcess, listProcesses, processOfElement } from './process-list';
 import { ProcessSelector } from './ProcessSelector';
@@ -71,6 +77,11 @@ type HomeScreenProps = {
   /** Para los tests: por defecto, el catálogo generado por nodes-core y el disco del navegador. */
   catalogSource?: NodeCatalogSource;
   flowPersistence?: FlowPersistenceFactory;
+  /**
+   * Punto de extensión para medir la plantilla de arranque (qué camino se elige, si el ejemplo se edita o se borra).
+   * Por ahora nadie lo usa: la app no envía estos datos a ningún lado.
+   */
+  onStarterTemplateEvent?: StarterTemplateListener | undefined;
 };
 
 /**
@@ -81,12 +92,13 @@ export function HomeScreen({
   profile,
   catalogSource = localNodeCatalogSource,
   flowPersistence = indexedDbFlowPersistence,
+  onStarterTemplateEvent,
 }: HomeScreenProps) {
   const [registry] = useState(() => new FlowDocumentRegistry({ persistence: flowPersistence }));
   return (
     <NodeCatalogProvider source={catalogSource}>
       <FlowRegistryProvider registry={registry}>
-        <Workspace profile={profile} registry={registry} />
+        <Workspace profile={profile} registry={registry} onStarterTemplateEvent={onStarterTemplateEvent} />
       </FlowRegistryProvider>
     </NodeCatalogProvider>
   );
@@ -104,7 +116,13 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, index) => id === b[index]);
 }
 
-function Workspace({ profile, registry }: { profile: BusinessProfile; registry: FlowDocumentRegistry }) {
+type WorkspaceProps = {
+  profile: BusinessProfile;
+  registry: FlowDocumentRegistry;
+  onStarterTemplateEvent: StarterTemplateListener | undefined;
+};
+
+function Workspace({ profile, registry, onStarterTemplateEvent }: WorkspaceProps) {
   const { store, status } = useLocalBoardStore(LOCAL_WORKSPACE_ID);
   const board = useBoardSnapshot(store);
   const catalogState = useNodeCatalog();
@@ -249,19 +267,45 @@ function Workspace({ profile, registry }: { profile: BusinessProfile; registry: 
     if (status === 'unavailable') showToast(t('board.storageUnavailable'), { tone: 'warning' });
   }, [status, showToast]);
 
-  const acceptDraft = useCallback(
-    (draft: ProcessDraft): string => {
+  /** Dibuja un borrador como proceso, lo encuadra y avisa con la opción de deshacer. */
+  const drawDraft = useCallback(
+    (draft: ProcessDraft, message: string): ProcessLayout => {
       const layout = layoutProcessDraft(draft, findFreeOrigin(store.getSnapshot().elements), newId);
       store.addElements([layout.frame, ...layout.steps], layout.connectors);
       showElement(layout.frame.id);
-      showToast(t('board.toast.processAdded', { name: draft.name }), {
+      showToast(message, {
         tone: 'success',
         action: { label: t('board.toast.undo'), onAction: () => store.undo() },
       });
-      return layout.frame.id;
+      return layout;
     },
     [store, showElement, showToast],
   );
+  const acceptDraft = useCallback(
+    (draft: ProcessDraft): string =>
+      drawDraft(draft, t('board.toast.processAdded', { name: draft.name })).frame.id,
+    [drawDraft],
+  );
+
+  // ---------- Plantilla de arranque (primer ingreso) ----------
+
+  const starter = useStarterTemplateOffer({
+    profile,
+    board: store,
+    boardReady,
+    boardEmpty: board.elements.length === 0,
+    visible: route.view === 'board',
+    onEvent: onStarterTemplateEvent,
+  });
+  const chooseStart = (choice: StarterChoice) => {
+    starter.choose(choice);
+    if (choice === 'assistant') setAssistantOpen(true);
+    if (choice === 'example' && starter.template !== null) {
+      const { draft } = starter.template;
+      const layout = drawDraft(draft, t('starterTemplate.toast.added', { name: draft.name }));
+      starter.trackExample(layout.frame.id, [layout.frame.id, ...layout.steps.map((step) => step.id)]);
+    }
+  };
 
   // ---------- Barra superior ----------
 
@@ -380,6 +424,9 @@ function Workspace({ profile, registry }: { profile: BusinessProfile; registry: 
           />
         )}
       </div>
+      {starter.template !== null && (
+        <StarterChoiceDialog open={starter.open} template={starter.template} onChoose={chooseStart} />
+      )}
       {route.view === 'board' && conversion.elementId !== null && conversionProcess !== null && (
         <ConvertElementDialog
           elementId={conversion.elementId}

@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/ui/toast';
 import { stubViewportWidth } from '../../test/viewport';
 import { memoryFlowPersistence } from '../flow-document';
+import { STARTER_OFFER_KEY } from '../starter-templates';
 import { HomeScreen } from './HomeScreen';
 
 const PROFILE: BusinessProfile = {
@@ -47,6 +48,8 @@ async function openProblems() {
 describe('Recorrido entre las dos vistas (docs/12 §12, U8)', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/');
+    // La oferta de plantilla del primer ingreso se prueba aparte (StarterTemplateOffer.test.tsx).
+    window.localStorage.setItem(STARTER_OFFER_KEY, 'offered');
     stubViewportWidth(1440);
     vi.stubGlobal(
       'fetch',

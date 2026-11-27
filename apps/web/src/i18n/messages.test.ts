@@ -7,6 +7,7 @@ import { coreMessages } from './es/core';
 import { flowEditorMessages } from './es/flow-editor';
 import { flowInspectorMessages } from './es/flow-inspector';
 import { flowPanelMessages } from './es/flow-panel';
+import { starterTemplateMessages } from './es/starter-templates';
 import { uiMessages } from './es/ui';
 import { workspaceMessages } from './es/workspace';
 import { interpolate, t } from './t';
@@ -25,6 +26,7 @@ const modules: readonly {
   { name: 'flow-inspector', prefix: 'inspector.', entries: flowInspectorMessages },
   { name: 'board-conversion', prefix: 'conversion.', entries: boardConversionMessages },
   { name: 'workspace', prefix: 'workspace.', entries: workspaceMessages },
+  { name: 'starter-templates', prefix: 'starterTemplate.', entries: starterTemplateMessages },
 ];
 
 describe('messages', () => {

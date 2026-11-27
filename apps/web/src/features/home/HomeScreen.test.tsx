@@ -10,6 +10,7 @@ import { ToastProvider } from '../../components/ui/toast';
 import { fixtureCatalogSource } from '../../test/fixtures/catalog-source';
 import { stubViewportWidth } from '../../test/viewport';
 import { memoryFlowPersistence } from '../flow-document';
+import { STARTER_OFFER_KEY } from '../starter-templates';
 import { HomeScreen } from './HomeScreen';
 
 const PROFILE: BusinessProfile = {
@@ -43,6 +44,8 @@ function renderHome() {
 describe('HomeScreen', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/');
+    // La oferta de plantilla del primer ingreso se prueba aparte (StarterTemplateOffer.test.tsx).
+    window.localStorage.setItem(STARTER_OFFER_KEY, 'offered');
   });
 
   it('muestra el tablero vacío, el negocio y el asistente en modo básico', async () => {

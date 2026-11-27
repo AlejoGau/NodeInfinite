@@ -4,6 +4,7 @@ import { coreMessages } from './es/core';
 import { flowEditorMessages } from './es/flow-editor';
 import { flowInspectorMessages } from './es/flow-inspector';
 import { flowPanelMessages } from './es/flow-panel';
+import { starterTemplateMessages } from './es/starter-templates';
 import { uiMessages } from './es/ui';
 import { workspaceMessages } from './es/workspace';
 
@@ -21,9 +22,11 @@ export const messages = {
   ...flowInspectorMessages,
   ...boardConversionMessages,
   ...workspaceMessages,
+  ...starterTemplateMessages,
 } as const;
 
 export type MessageKey = keyof typeof messages;
 
 export * from './es/core-labels';
 export * from './es/flow-vocabulary';
+export * from './es/starter-templates';
