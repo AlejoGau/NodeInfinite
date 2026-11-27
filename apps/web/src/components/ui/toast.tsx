@@ -10,8 +10,16 @@ const EXIT_MS = 160;
 
 export type ToastTone = 'info' | 'success' | 'warning';
 type ToastAction = { label: string; onAction: () => void };
-export type ToastOptions = { action?: ToastAction; tone?: ToastTone };
-type Toast = { id: string; message: string; tone: ToastTone; action?: ToastAction; leaving: boolean };
+/** `secondaryAction` va después de `action`: por ejemplo «Ver en vista técnica» y «Deshacer». */
+export type ToastOptions = { action?: ToastAction; secondaryAction?: ToastAction; tone?: ToastTone };
+type Toast = {
+  id: string;
+  message: string;
+  tone: ToastTone;
+  action?: ToastAction;
+  secondaryAction?: ToastAction;
+  leaving: boolean;
+};
 export type ShowToast = (message: string, options?: ToastOptions) => void;
 type Announce = (message: string) => void;
 type Announcement = { readonly id: string; readonly message: string };
@@ -64,6 +72,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       tone: options.tone ?? 'info',
       leaving: false,
       ...(options.action ? { action: options.action } : {}),
+      ...(options.secondaryAction ? { secondaryAction: options.secondaryAction } : {}),
     };
     setToasts((current) => [...current.slice(-2), toast]);
   }, []);
@@ -119,17 +128,21 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string)
     >
       {TONE_ICON[toast.tone]}
       <span>{toast.message}</span>
-      {toast.action && (
-        <button
-          type="button"
-          className="rounded-md px-2 py-1.5 font-semibold text-toast-action underline-offset-2 transition-colors hover:underline"
-          onClick={() => {
-            toast.action?.onAction();
-            onDismiss(toast.id);
-          }}
-        >
-          {toast.action.label}
-        </button>
+      {[toast.action, toast.secondaryAction].map(
+        (action) =>
+          action && (
+            <button
+              key={action.label}
+              type="button"
+              className="rounded-md px-2 py-1.5 font-semibold text-toast-action underline-offset-2 transition-colors hover:underline"
+              onClick={() => {
+                action.onAction();
+                onDismiss(toast.id);
+              }}
+            >
+              {action.label}
+            </button>
+          ),
       )}
       <button
         type="button"

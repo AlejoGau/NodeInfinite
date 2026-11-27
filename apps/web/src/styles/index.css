@@ -11,9 +11,9 @@
  * Los componentes usan solo estos tokens, nunca un hex suelto.
  */
 :root {
-  --background: #f8fafc;
+  --background: #f3f6fb;
   --surface: #ffffff;
-  --surface-muted: #f1f5f9;
+  --surface-muted: #ecf1f8;
   --foreground: #1e293b;
   --muted-foreground: #475569;
   --primary: #0f766e;
@@ -23,8 +23,8 @@
   --primary-tint: #f0fdfa;
   --accent: #c2410c;
   --accent-foreground: #ffffff;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
+  --border: #e1e7f0;
+  --border-strong: #cad3e0;
   --control-border: #64748b;
   --ring: #0f766e;
   --danger: #b91c1c;
@@ -104,8 +104,8 @@
   --hue-slate-strong: var(--palette-slate-700);
 
   /* Degradado de marca: solo decorativo, nunca detrás de texto. */
-  --brand-gradient: linear-gradient(135deg, #14b8a6 0%, #0ea5e9 52%, #8b5cf6 100%);
-  --brand-glow: 0 8px 24px -6px rgb(14 165 233 / 0.45);
+  --brand-gradient: linear-gradient(135deg, #14b8a6 0%, #06b6d4 42%, #6366f1 78%, #a855f7 100%);
+  --brand-glow: 0 8px 28px -8px rgb(6 182 212 / 0.55);
 
   /* El lienzo es un documento: se mantiene claro también en modo oscuro. */
   --canvas: #f8fafc;
@@ -125,13 +125,15 @@
   --sticky-violet: #ddd6fe;
   --sticky-blue: #bfdbfe;
 
-  --shadow-raised: 0 4px 12px rgb(15 23 42 / 0.08), 0 1px 3px rgb(15 23 42 / 0.06);
-  --shadow-overlay: 0 12px 32px rgb(15 23 42 / 0.16), 0 2px 6px rgb(15 23 42 / 0.08);
+  --shadow-raised: 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 24px -10px rgb(30 58 138 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.7);
+  --shadow-overlay: 0 2px 6px rgb(15 23 42 / 0.08), 0 24px 48px -16px rgb(30 58 138 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.7);
   --shadow-sticky: 0 2px 6px rgb(15 23 42 / 0.12), 0 1px 2px rgb(15 23 42 / 0.08);
   --shadow-sticky-hover: 0 10px 24px rgb(15 23 42 / 0.16), 0 2px 6px rgb(15 23 42 / 0.1);
   --shadow-button: 0 1px 2px rgb(15 23 42 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.16);
   --shadow-button-hover: 0 6px 16px -4px rgb(15 118 110 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.2);
-  --shadow-control: 0 1px 2px rgb(15 23 42 / 0.06);
+  /* Halo de lo activo: foco, nodo seleccionado, conexión en curso. */
+  --glow-primary: 0 0 0 1px rgb(13 148 136 / 0.55), 0 0 22px -4px rgb(20 184 166 / 0.55);
+  --shadow-control: 0 1px 2px rgb(15 23 42 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.6);
 
   /* Movimiento: un solo ritmo para toda la app. Las salidas duran ~65 % de las entradas. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -144,20 +146,20 @@
 }
 
 [data-theme='dark'] {
-  --background: #0f172a;
-  --surface: #1e293b;
-  --surface-muted: #273449;
-  --foreground: #f1f5f9;
+  --background: #0a1020;
+  --surface: #111a2e;
+  --surface-muted: #1a2540;
+  --foreground: #e6edf7;
   --muted-foreground: #94a3b8;
   --primary: #2dd4bf;
   --primary-strong: #5eead4;
   --primary-foreground: #042f2e;
   --primary-soft: #14b8a6;
-  --primary-tint: #12302f;
+  --primary-tint: #0f2f33;
   --accent: #fb923c;
   --accent-foreground: #1e293b;
-  --border: #334155;
-  --border-strong: #475569;
+  --border: #22304b;
+  --border-strong: #344563;
   --control-border: #64748b;
   --ring: #2dd4bf;
   --danger: #f87171;
@@ -172,8 +174,8 @@
   /* Las baldosas de categoría no cambian con el tema: se heredan de :root. */
 
   /* Conexión sobre el fondo del lienzo: 6,96 : 1. */
-  --flow-canvas: #0f172a;
-  --flow-dot: #334155;
+  --flow-canvas: #0a1020;
+  --flow-dot: #1f2b45;
   --flow-edge: #94a3b8;
 
   /* 300 sobre 900 ≥ 5 : 1 (medido). */
@@ -198,12 +200,13 @@
   --hue-slate-soft: #334155;
   --hue-slate-strong: #cbd5e1;
 
-  --shadow-raised: 0 4px 12px rgb(0 0 0 / 0.35), 0 1px 3px rgb(0 0 0 / 0.3);
-  --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.35);
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px -12px rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --shadow-overlay: 0 2px 8px rgb(0 0 0 / 0.45), 0 28px 56px -18px rgb(0 0 0 / 0.75), inset 0 1px 0 rgb(255 255 255 / 0.07);
   --shadow-button: 0 1px 2px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.2);
   --shadow-button-hover: 0 6px 18px -4px rgb(45 212 191 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.25);
-  --shadow-control: 0 1px 2px rgb(0 0 0 / 0.3);
-  --brand-glow: 0 8px 24px -6px rgb(14 165 233 / 0.55);
+  --glow-primary: 0 0 0 1px rgb(45 212 191 / 0.6), 0 0 26px -4px rgb(45 212 191 / 0.5);
+  --shadow-control: 0 1px 2px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --brand-glow: 0 8px 30px -8px rgb(6 182 212 / 0.6);
 }
 
 @theme inline {
@@ -270,7 +273,7 @@
   --color-hue-slate-strong: var(--hue-slate-strong);
 
   --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Fira Code', ui-monospace, monospace;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
 
   --shadow-raised: var(--shadow-raised);
   --shadow-overlay: var(--shadow-overlay);
@@ -278,6 +281,7 @@
   --shadow-button: var(--shadow-button);
   --shadow-button-hover: var(--shadow-button-hover);
   --shadow-control: var(--shadow-control);
+  --shadow-glow: var(--glow-primary);
   --shadow-brand: var(--brand-glow);
 
   --ease-out: var(--ease-out);
@@ -310,6 +314,20 @@
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+  }
+
+  /* Lo técnico (claves, expresiones, datos) en monoespaciada: el toque de herramienta seria. */
+  code,
+  kbd,
+  samp {
+    font-family: var(--font-mono);
+    font-feature-settings: 'calt' 1;
   }
 
   button,
@@ -747,4 +765,16 @@
 
 .react-flow.nf-connect-mode .react-flow__node {
   cursor: crosshair;
+}
+
+/* Los procesos (marcos) se iluminan al pasar el mouse: el toque propio del tablero. */
+.react-flow__node-frame > .nf-element {
+  transition: box-shadow var(--duration-base) var(--ease-out);
+}
+
+.react-flow__node-frame:hover > .nf-element {
+  box-shadow:
+    var(--shadow-sticky),
+    0 0 0 4px rgb(20 184 166 / 0.12),
+    0 0 32px -6px rgb(20 184 166 / 0.35);
 }

@@ -50,8 +50,17 @@ Hoy existe un **prototipo local de la experiencia**, sin backend ni registro:
 | `apps/web` · `features/onboarding` | Cuestionario inicial de 5 preguntas, a pantalla completa |
 | `apps/web` · `features/board` | Tablero libre sobre xyflow: notas, formas, texto, flechas y procesos (marcos), con deshacer/rehacer. El documento es Yjs y se guarda en el navegador (IndexedDB) |
 | `apps/web` · `features/assistant` | Asistente desplegable que propone procesos y los dibuja: IA local (Ollama) o modo básico |
+| `packages/expressions` | El lenguaje de expresiones ([13](13-lenguaje-de-expresiones.md)): parser, evaluador sin `eval`, análisis, renombre de claves y autocompletado |
+| `packages/flow-document` | Codec del documento Yjs del flujo: un `Y.Map` por nodo y por parámetros, vínculos con el `elementId` como clave (ADR-0015, en Propuesta) |
+| `packages/flow-rules` | Reglas puras del flujo: grafo, puertos, parámetros, claves, validación con diagnósticos `FLOW_…`, estado de los pasos y conexiones sugeridas (ADR-0015, en Propuesta) |
+| `packages/node-sdk` · `packages/nodes-core` | Contrato de nodos y los 12 nodos básicos; `nodes-core` genera `catalog.json` |
+| `apps/web` · `features/flow-document` | `FlowStore` (escritura con invariantes y dos historias de deshacer), registro de documentos con conteo de referencias y persistencia en IndexedDB |
+| `apps/web` · `features/node-catalog` | Carga del catálogo, búsqueda, sugeridor de conversión por palabras clave y visuales de cada categoría |
+| `apps/web` · `features/flow-editor` | Vista técnica: lienzo, paleta, conexiones sin arrastre, inspector, panel de diagnósticos y `TechnicalView`, que compone todo |
+| `apps/web` · `features/board/conversion` | Estado de cada paso (`StepStatusStore`), conversión de elementos en nodos y su diálogo |
+| `apps/web` · `features/home` | La pantalla de trabajo: cambio de vista, selector de proceso y rutas (`/p/:id/board`, `/p/:id/flow`) |
 
-El perfil y el tablero viven en el navegador detrás de interfaces (`ProfileRepository`, `BoardStore`), así que pasarlos a la API y al servidor de colaboración no cambia la UI. El resto de este documento describe la arquitectura completa a la que se va.
+El perfil, el tablero y los flujos viven en el navegador detrás de interfaces (`ProfileRepository`, `BoardStore`, `FlowStore`, `FlowPersistence`), así que pasarlos a la API y al servidor de colaboración no cambia la UI. El resto de este documento describe la arquitectura completa a la que se va.
 
 ## Contenedores
 
@@ -168,6 +177,8 @@ nodeinfinite/
 ├── packages/
 │   ├── contracts/            # schemas Zod compartidos: DTOs, FlowDefinition, documento del tablero, eventos
 │   ├── expressions/          # parser, validador y evaluador del lenguaje de expresiones
+│   ├── flow-document/        # codec del documento Yjs del flujo (puro)
+│   ├── flow-rules/           # reglas y validación del flujo, compartidas por front y back (puro)
 │   ├── engine/               # núcleo del motor: planificación del grafo y transiciones de estado
 │   ├── node-sdk/             # contrato para definir nodos: defineNode, tipos, contexto de ejecución
 │   ├── nodes-core/           # nodos básicos: disparadores, lógica, tareas humanas, HTTP, email, datos
@@ -178,9 +189,9 @@ nodeinfinite/
 └── docs/
 ```
 
-**Qué comparten front y back:** `contracts` (tipos y validación) y `expressions` (el front lo usa para autocompletar, validar y mostrar expresiones en lenguaje de negocio).
+**Qué comparten front y back:** `contracts` (tipos, validación y el índice del catálogo), `expressions` (el front lo usa para autocompletar, validar y mostrar expresiones en lenguaje de negocio), `flow-document` (la misma lectura del documento Yjs) y `flow-rules` (la misma validación: el 422 de publicar coincide con los diagnósticos que se ven en vivo). Los cuatro son puros: sin React, DOM ni base de datos.
 
-**Qué no comparten:** el front no importa `nodes-core` ni `integrations`. El catálogo de nodos se sirve por API, con los parámetros de cada tipo como JSON Schema. Así, un nodo nuevo aparece en el editor sin recompilar el front, y el bundle no arrastra código de servidor como los SDKs de terceros.
+**Qué no comparten:** el front no importa el código de `nodes-core` ni `integrations`, ni `node-sdk`. El catálogo es JSON con los parámetros de cada tipo como JSON Schema (un dialecto cerrado, ADR-0016). Con servidor se sirve por API; mientras tanto, según ADR-0015 (en **Propuesta**), `nodes-core` lo genera como `catalog.json` y el front lo importa con `import()` dinámico **solo** por ese subpath, con la misma forma que tendrá `GET /catalog/node-types`. ESLint (`no-restricted-imports`) y `boundary.test.ts` lo hacen cumplir. Así el bundle no arrastra código de servidor.
 
 ## Flujos principales
 

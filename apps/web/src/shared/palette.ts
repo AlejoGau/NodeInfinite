@@ -36,3 +36,9 @@ export function hueFor(key: string, from: readonly Hue[] = HUES): Hue {
 
 /** Tonos para secuencias (pasos numerados): se recorren en orden. */
 export const SEQUENCE_HUES: readonly Hue[] = ['teal', 'sky', 'violet', 'pink', 'amber', 'emerald'];
+
+/**
+ * Tonos de los procesos: el marco del tablero y el selector de proceso de la vista técnica usan el mismo
+ * (`hueFor(processId, PROCESS_HUES)`), así un proceso se reconoce por su color en las dos vistas.
+ */
+export const PROCESS_HUES: readonly Hue[] = ['teal', 'sky', 'violet', 'pink', 'amber', 'emerald', 'indigo', 'orange'];

@@ -23,7 +23,7 @@ Cómo se define un tipo de nodo, cómo llega al editor y qué reglas tiene que c
 
 ## El contrato
 
-Boceto de cómo se define un nodo con `node-sdk`:
+Boceto de cómo se define un nodo con `node-sdk` (el contrato implementado es el de la tabla «Lo que quedó implementado», más abajo; en particular, ningún nodo declara el puerto `error`):
 
 ```ts
 import { defineNode, expr, z } from '@nodeinfinite/node-sdk';
@@ -82,6 +82,22 @@ export const sendEmail = defineNode({
 | `sideEffects` | `none`, `idempotent` o `non-idempotent`. El motor decide con esto si puede reintentar solo ([motor](07-motor-de-ejecucion.md#idempotencia-y-garantías)). |
 | `execute(ctx)` | La lógica. Recibe parámetros ya resueltos y validados. |
 
+### Lo que quedó implementado
+
+El contrato de `packages/node-sdk` (docs/12 §7, D13) suma a lo anterior:
+
+| Parte | Qué define |
+|---|---|
+| `resume(ctx, resolution)` | Cómo sigue un nodo después de una espera (Tarea humana, Aprobación, Esperar). Sin `resume`, sale por `main` con la resolución. |
+| `inputs` | Puertos de entrada declarados (los disparadores no tienen). |
+| `ctx.clock` | El reloj del contexto: los nodos no leen la hora del sistema, así los tests son deterministas. |
+| `readiness(parameters)` | Cuándo está listo un nodo con varias entradas: `allSettled` (por defecto) o `firstDelivered` (Unir, ADR-0011). Lo usa solo el motor. |
+| `container` | Reservado para nodos contenedores («Para cada»), que todavía no existen. |
+| `defaultPolicy` | Reintentos, timeout y `onError` por defecto del tipo; el nodo puede sobrescribirlos. |
+| Puerto `error` implícito | Ningún tipo lo declara: aparece solo cuando la política efectiva dice `onError: 'continue'` (D5). |
+| Puertos dinámicos declarativos | `{ fromParameter, nameField, labelField, fallbackLabel, prefix, before, after, maxPorts }`: las salidas salen de un parámetro de lista (los casos del Switch) sin código en el front. |
+| Dialecto de parámetros | Un subconjunto cerrado de JSON Schema, validado con Zod estricto (ADR-0016, en Propuesta): lo que se valida es exactamente lo que el formulario sabe dibujar. Las expresiones se guardan como `{ $expr }`. |
+
 ### El contexto de ejecución
 
 ```ts
@@ -130,9 +146,9 @@ export const webhook = defineTrigger({
 | Tipo | Cómo se activa |
 |---|---|
 | Manual | No se activa; se lanza desde la UI o la API |
-| Webhook | Se reserva una URL única y difícil de adivinar |
+| ✓ Webhook | Se reserva una URL única y difícil de adivinar |
 | Formulario | Se publica un formulario; el envío entra por `ingress` |
-| Horario | El scheduler registra el cron en la zona horaria del proceso |
+| ✓ Horario | El scheduler registra el cron en la zona horaria del proceso |
 | Evento de una integración | `activate` registra un webhook en el servicio externo; si no lo soporta, se consulta periódicamente (*polling*) |
 
 ## Parámetros, expresiones y validación en dos tiempos
@@ -155,28 +171,31 @@ La validación ocurre en dos momentos:
 
 - Al arrancar, el servidor registra todos los tipos de `nodes-core` y de `integrations/*` en el `NodeRegistry`. Un `type` + `version` repetido es un error de arranque.
 - La api sirve `GET /catalog/node-types`: metadatos, puertos, credenciales requeridas y parámetros como JSON Schema. La respuesta lleva un hash, para que el front la guarde en caché.
+- **Hoy, sin servidor**, `nodes-core` genera el catálogo como JSON (`@nodeinfinite/nodes-core/catalog.json`, con la misma forma de esa respuesta) y el front lo importa con `import()` dinámico solo por ese subpath (ADR-0015, en Propuesta). `checkNodeContract` y el test del catálogo verifican que lo generado coincide con los nodos.
 - Más adelante, el catálogo se filtra por plan y por las integraciones habilitadas en cada organización.
 
 Los tipos de credencial se registran igual: campos del secreto, configuración OAuth si corresponde y una función `test` para el botón "Probar conexión".
 
 ## Nodos básicos del MVP
 
+Los 12 marcados con ✓ están implementados en `packages/nodes-core`, con un test por nodo. Formulario, Para cada y Llamar a proceso quedan para después: necesitan ingress, contenedores con alcance propio o la entidad Proceso (D9).
+
 | Nodo | Tipo | Categoría | Para qué |
 |---|---|---|---|
-| Disparador manual | `core.manualTrigger` | trigger | Lanzar desde la UI o la API |
+| ✓ Disparador manual | `core.manualTrigger` | trigger | Lanzar desde la UI o la API |
 | Webhook | `core.webhook` | trigger | Recibir eventos de otros sistemas |
 | Horario | `core.schedule` | trigger | Correr a horarios fijos |
 | Formulario | `core.form` | trigger | Recibir datos de un formulario público |
-| Condición | `core.condition` | logic | Seguir por `true` o por `false` |
-| Switch | `core.switch` | logic | Una salida por caso |
+| ✓ Condición | `core.condition` | logic | Seguir por `true` o por `false` |
+| ✓ Switch | `core.switch` | logic | Una salida por caso |
 | Para cada | `core.forEach` | logic | Repetir un grupo de nodos por cada elemento de una lista |
-| Unir | `core.merge` | logic | Esperar ramas paralelas y combinar sus datos |
-| Esperar | `core.wait` | logic | Pausar un tiempo o hasta una fecha |
-| Tarea humana | `core.humanTask` | human | Pedirle algo a una persona; salidas `completed` y `expired` |
-| Aprobación | `core.approval` | human | Aprobar o rechazar; salidas `approved`, `rejected` y `expired` |
-| Pedido HTTP | `core.httpRequest` | action | Llamar a cualquier API |
-| Enviar email | `core.sendEmail` | action | Correo por SMTP |
-| Definir campos | `core.setFields` | data | Armar un objeto con valores y expresiones |
+| ✓ Unir | `core.merge` | logic | Esperar ramas paralelas y combinar sus datos |
+| ✓ Esperar | `core.wait` | logic | Pausar un tiempo o hasta una fecha |
+| ✓ Tarea humana | `core.humanTask` | human | Pedirle algo a una persona; salidas `completed` y `expired` |
+| ✓ Aprobación | `core.approval` | human | Aprobar o rechazar; salidas `approved`, `rejected` y `expired` |
+| ✓ Pedido HTTP | `core.httpRequest` | action | Llamar a cualquier API |
+| ✓ Enviar email | `core.sendEmail` | action | Correo por SMTP |
+| ✓ Definir campos | `core.setFields` | data | Armar un objeto con valores y expresiones |
 | Llamar a proceso | `core.callProcess` | subprocess | Ejecutar otro proceso y usar su resultado |
 
 El nodo de código, que corre en un sandbox, queda para después del MVP ([ADR-0012](adr/0012-expresiones-seguras-y-sandbox.md)).

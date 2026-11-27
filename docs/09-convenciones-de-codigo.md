@@ -98,7 +98,14 @@ Lo que muestra el ejemplo: dependencias inyectadas por constructor (todas interf
 - Los demás módulos importan solo `index.ts`.
 - Los decoradores de NestJS viven en `http/`, `infrastructure/` y `*.module.ts`.
 - `packages/engine` y `packages/expressions` no dependen de nada del servidor.
+- **Propuesta (ADR-0015, pendiente de aceptación):** `domain/` también puede importar los paquetes puros sin entrada ni salida, `expressions` y `flow-rules`. `flow-document` depende de Yjs, así que lo usa `infrastructure/`, no `domain/`.
 - Todo esto lo verifica dependency-cruiser en CI. Si una regla molesta, se discute y se cambia la regla; no se saltea.
+
+**Límites que ya vigila ESLint** (`eslint.config.js`), mientras no hay dependency-cruiser:
+- `no-eval`, `no-new-func` y `no-implied-eval` son errores en todo el monorepo ([ADR-0012](adr/0012-expresiones-seguras-y-sandbox.md)).
+- `expressions`, `flow-rules` y `flow-document` no usan globales del navegador (`window`, `document`, `fetch`…) ni importan React, xyflow, `y-indexeddb` ni `node:*`; Yjs, solo `flow-document`. `expressions` tampoco importa Zod ni otros paquetes internos.
+- Los nodos de `nodes-core` usan solo su contexto.
+- `apps/web` no importa `node-sdk` ni el código de `nodes-core`: solo `@nodeinfinite/nodes-core/catalog.json`. Como la regla no ve los `import()` dinámicos, `features/node-catalog/boundary.test.ts` recorre el front y falla si encuentra uno.
 
 ## Nombres
 
@@ -127,7 +134,8 @@ Los nombres dicen qué es la cosa en el dominio, no cómo está hecha: `pendingT
 
 ## Frontend
 
-- Organizado por funcionalidad: `features/board`, `features/flow-editor`, `features/inbox`, `features/executions`, `features/admin`.
+- Organizado por funcionalidad: `features/board`, `features/flow-editor`, `features/inbox`, `features/executions`, `features/admin`. Una feature con API pública la expone en su `index.ts` (`flow-document`, `node-catalog`, `board/conversion`).
+- Los stores externos (`BoardStore`, `FlowStore`, `StepStatusStore`, `UndoCoordinator`) se crean en `useState(() => …)`, se leen con `useSyncExternalStore` y se conectan en un efecto con limpieza, de forma que sobrevivan al montaje doble de StrictMode. Nada de `setState` sincrónico en un efecto ni de escribir refs en el render.
 - **Tres tipos de estado, tres herramientas:** datos del servidor con TanStack Query, documentos colaborativos con Yjs y estado de UI local con Zustand. No se duplica un dato entre ellos.
 - Las reglas viven en funciones puras y hooks, no en los componentes. Un componente muestra y delega.
 - El lienzo se hace con nuestro modelo: los componentes de xyflow (o del lienzo que se elija) reciben datos ya traducidos desde el documento. La librería dibuja; el modelo es nuestro ([ADR-0007](adr/0007-tecnologia-de-lienzo.md)).

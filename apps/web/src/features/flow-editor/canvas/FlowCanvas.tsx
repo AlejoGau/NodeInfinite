@@ -75,6 +75,8 @@ export type FlowCanvasProps = {
   onShowInBoard: (elementId: string) => void;
   onRequestPalette: (request: PaletteRequest) => void;
   onConvertFromBoard: () => void;
+  /** Nombre del proceso, para el nombre accesible del lienzo («Flujo de «Turnos y reservas»»). */
+  processName?: string;
 };
 
 const nodeTypes = { flowNode: FlowNodeCard } satisfies NodeTypes;
@@ -131,6 +133,7 @@ export function FlowCanvas(props: FlowCanvasProps) {
     onShowInBoard,
     onRequestPalette,
     onConvertFromBoard,
+    processName,
   } = props;
   const flow = useReactFlow<FlowCanvasNode, FlowCanvasEdge>();
   const { theme } = useTheme();
@@ -287,13 +290,13 @@ export function FlowCanvas(props: FlowCanvasProps) {
   const deleteNodesAndEdges = useCallback(
     (nodeIds: readonly NodeId[], edgeIds: readonly EdgeId[]) => {
       if (readOnly) return;
-      const removed = deleteWithUndo(store, { nodeIds, edgeIds }, showToast);
+      const removed = deleteWithUndo(store, { nodeIds, edgeIds }, showToast, { bindingLabels });
       if (removed.removedNodes > 0) {
         onSelectionChange(selectedNodeIds.filter((id) => !nodeIds.includes(id)));
         containerRef.current?.focus({ preventScroll: true });
       }
     },
-    [readOnly, store, showToast, onSelectionChange, selectedNodeIds],
+    [readOnly, store, showToast, onSelectionChange, selectedNodeIds, bindingLabels],
   );
 
   const requestAdd = useCallback(() => {
@@ -556,7 +559,11 @@ export function FlowCanvas(props: FlowCanvasProps) {
           className="nf-flow-canvas"
           forceColorMode={theme}
           ariaLabelConfig={flowCanvasAriaLabels}
-          aria-label={t('flowEditor.canvas.ariaLabel')}
+          aria-label={
+            processName === undefined
+              ? t('flowEditor.canvas.ariaLabel')
+              : t('workspace.canvasLabel', { name: processName })
+          }
           snapToGrid
           snapGrid={[GRID, GRID]}
           connectionMode={ConnectionMode.Strict}

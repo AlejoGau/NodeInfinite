@@ -28,7 +28,10 @@ El lenguaje del dominio. La documentación y la UI usan el término en español;
 | Pedido de automatización | `AutomationRequest` | La marca que pone el negocio sobre un elemento para pedir que se automatice. |
 | Vínculo | `Binding` | La relación entre un elemento del tablero y uno o varios nodos del flujo. |
 | Conversión | `conversion` | El acto de crear nodos a partir de un elemento y vincularlos. |
-| Cobertura | `automationCoverage` | Qué parte de los pasos del proceso está automatizada en la versión activa. |
+| Cobertura | `automationCoverage` | Qué parte de los pasos del proceso está automatizada en la versión activa. Mientras no haya versiones publicadas, el marco muestra cuántos pasos están «en construcción» (`StepCoverage`). |
+| Estado del paso | `StepStatus` | Documentación, a automatizar, en construcción, con problemas, esperando a una persona o automatizado. Se calcula (`deriveStepStatus`), no se guarda: el vínculo gana sobre el pedido. |
+| Superficie de edición | `EditSurface` | Desde qué vista se hizo un cambio en un flujo: `flowEditor` (vista técnica) o `board` (tablero). Cada una tiene su historia de deshacer. |
+| Coordinador de deshacer | `UndoCoordinator` | Ordena la historia del tablero y la historia «desde el tablero» de cada flujo como una sola: `Ctrl+Z` en la vista negocio deshace lo último, sea un cambio del tablero o una conversión. |
 
 ## Primera experiencia y asistente
 
@@ -60,6 +63,11 @@ El lenguaje del dominio. La documentación y la UI usan el término en español;
 | Tarea humana | `HumanTask` | Un paso que necesita que una persona haga algo: aprobar, confirmar, completar un formulario. |
 | Expresión | `Expression` | Una referencia a datos dentro de un parámetro: `{{ nodes.recibir_turno.output.email }}`. Decide **con qué datos** corre un nodo. |
 | Variable | `Variable` | Un valor no secreto definido a nivel organización o proceso, disponible en las expresiones como `vars`. |
+| Valor de expresión | `ExpressionValue` | Cómo se guarda una expresión en los parámetros: `{ "$expr": "Hola {{ … }}" }`. Un texto suelto es siempre un valor fijo (ADR-0016). |
+| Puerto dinámico | `DynamicPorts` | Salidas que salen de un parámetro de lista (los casos de un Switch), declaradas en el catálogo y no en código. |
+| Diagnóstico | `FlowDiagnostic` | Un problema del borrador: código estable (`FLOW_…`), severidad, objetivo (flujo, nodo, conexión o vínculo) y, si se puede, un arreglo serializable. |
+| Pendientes | `PendingItem` | Lo que el tablero le pide a la vista técnica: pedidos de automatización, vínculos huérfanos y pasos en construcción. Es una pestaña del panel inferior. |
+| Lista de pasos | `StepRow` | La alternativa sin lienzo al flujo: una tabla con los nodos en orden topológico, sus conexiones y sus problemas. |
 
 ## Ejecución
 

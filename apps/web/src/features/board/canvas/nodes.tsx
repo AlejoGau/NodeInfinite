@@ -5,17 +5,18 @@ import { memo, type ReactNode } from 'react';
 
 import { t } from '../../../i18n/t';
 import { cx } from '../../../shared/dom';
-import { canvasHue, hueFor, type Hue } from '../../../shared/palette';
+import { canvasHue, hueFor, PROCESS_HUES } from '../../../shared/palette';
 import { useBoardUi } from './board-ui-context';
 import { ConnectionHandles } from './ConnectionHandles';
 import { EditableText } from './EditableText';
 import { ElementToolbar } from './ElementToolbar';
-import { FRAME_DRAG_HANDLE_CLASS, type BoardNode } from './flow-adapter';
-
-const FRAME_HUES: readonly Hue[] = ['teal', 'sky', 'violet', 'pink', 'amber', 'emerald', 'indigo', 'orange'];
+import { FrameCoverageChip } from './FrameCoverageChip';
+import { FRAME_DRAG_HANDLE_CLASS, type BoardNode, type BoardNodeData } from './flow-adapter';
+import { StepStatusBadge } from './StepStatusBadge';
 
 type ElementShellProps = {
   element: BoardElement;
+  data: BoardNodeData;
   selected: boolean;
   dragging: boolean;
   minWidth: number;
@@ -25,9 +26,19 @@ type ElementShellProps = {
 };
 
 /** Lo común a todos los elementos: redimensionar, barra de acciones y puntos de conexión. */
-function ElementShell({ element, selected, dragging, minWidth, minHeight, connectable, children }: ElementShellProps) {
+function ElementShell({
+  element,
+  data,
+  selected,
+  dragging,
+  minWidth,
+  minHeight,
+  connectable,
+  children,
+}: ElementShellProps) {
   const ui = useBoardUi();
   const editing = ui.editingId === element.id;
+  const step = data.step;
   return (
     <>
       <NodeResizer
@@ -36,8 +47,15 @@ function ElementShell({ element, selected, dragging, minWidth, minHeight, connec
         minHeight={minHeight}
         onResizeEnd={(_, params) => ui.resize(element.id, params)}
       />
-      <ElementToolbar element={element} visible={selected && !dragging && !editing} />
+      <ElementToolbar
+        element={element}
+        visible={selected && !dragging && !editing}
+        step={step}
+        requestingAutomation={data.requestingAutomation}
+      />
       {children}
+      {/* La key remonta la insignia al cambiar de estado: entra con nf-pop. */}
+      {step && step.status !== 'documentation' && <StepStatusBadge key={step.status} info={step} />}
       {connectable && <ConnectionHandles />}
     </>
   );
@@ -58,7 +76,15 @@ const StickyNode = memo(function StickyNode({ data, selected, dragging }: NodePr
   if (element.kind !== 'sticky') return null;
 
   return (
-    <ElementShell element={element} selected={selected} dragging={dragging} minWidth={120} minHeight={80} connectable>
+    <ElementShell
+      element={element}
+      data={data}
+      selected={selected}
+      dragging={dragging}
+      minWidth={120}
+      minHeight={80}
+      connectable
+    >
       <div
         className="nf-element nf-sticky nf-pop h-full w-full overflow-hidden rounded-sm p-3 shadow-sticky"
         style={{ background: `var(--sticky-${element.color})` }}
@@ -86,17 +112,32 @@ const ShapeNode = memo(function ShapeNode({ data, selected, dragging }: NodeProp
 
   const isDiamond = element.variant === 'diamond';
   return (
-    <ElementShell element={element} selected={selected} dragging={dragging} minWidth={80} minHeight={60} connectable>
+    <ElementShell
+      element={element}
+      data={data}
+      selected={selected}
+      dragging={dragging}
+      minWidth={80}
+      minHeight={60}
+      connectable
+    >
       <div
         className={cx(
           'nf-element nf-pop relative flex h-full w-full items-center justify-center text-center',
-          element.variant === 'rectangle' && 'rounded-md border-2 border-canvas-stroke bg-canvas-surface px-3',
-          element.variant === 'ellipse' && 'rounded-[50%] border-2 border-canvas-stroke bg-canvas-surface px-6',
+          element.variant === 'rectangle' &&
+            'rounded-md border-2 border-canvas-stroke bg-canvas-surface px-3',
+          element.variant === 'ellipse' &&
+            'rounded-[50%] border-2 border-canvas-stroke bg-canvas-surface px-6',
           isDiamond && 'px-[22%]',
         )}
       >
         {isDiamond && (
-          <svg aria-hidden="true" className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <svg
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+          >
             <polygon
               points="50,1.5 98.5,50 50,98.5 1.5,50"
               fill="var(--canvas-surface)"
@@ -130,7 +171,15 @@ const TextNode = memo(function TextNode({ data, selected, dragging }: NodeProps<
   if (element.kind !== 'text') return null;
 
   return (
-    <ElementShell element={element} selected={selected} dragging={dragging} minWidth={60} minHeight={32} connectable>
+    <ElementShell
+      element={element}
+      data={data}
+      selected={selected}
+      dragging={dragging}
+      minWidth={60}
+      minHeight={32}
+      connectable
+    >
       <div className="nf-element nf-pop h-full w-full px-1">
         <EditableText
           value={element.text}
@@ -153,11 +202,12 @@ const FrameNode = memo(function FrameNode({ data, selected, dragging }: NodeProp
   const { editing, commit, done } = useEditing(element.id);
   if (element.kind !== 'frame') return null;
   // Cada proceso con su color, siempre el mismo (sale de su id). El tablero es claro: tonos fijos.
-  const colors = canvasHue(hueFor(element.id, FRAME_HUES));
+  const colors = canvasHue(hueFor(element.id, PROCESS_HUES));
 
   return (
     <ElementShell
       element={element}
+      data={data}
       selected={selected}
       dragging={dragging}
       minWidth={320}
@@ -195,6 +245,7 @@ const FrameNode = memo(function FrameNode({ data, selected, dragging }: NodeProp
               onDone={done}
             />
           </div>
+          {data.coverage && <FrameCoverageChip coverage={data.coverage} />}
         </div>
         <div className="flex-1" />
       </div>

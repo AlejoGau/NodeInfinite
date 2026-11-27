@@ -68,6 +68,8 @@ Para alguien nuevo, el orden de lectura sugerido es 01 → 02 → 03 → ADRs; e
 | [09 · Convenciones de código](docs/09-convenciones-de-codigo.md) | Estructura, reglas, manejo de errores, testing y definición de terminado |
 | [10 · Roadmap](docs/10-roadmap.md) | Fases, MVP y preguntas abiertas |
 | [11 · Diseño UI/UX](docs/11-diseno-ui-ux.md) | Principios, tokens de color y tipografía, pantallas, accesibilidad y checklist de UI |
+| [12 · Vista técnica](docs/12-vista-tecnica.md) | Especificación de la vista de nodos: paquetes, contratos, documento del flujo, reglas, pantallas y plan de trabajo |
+| [13 · Lenguaje de expresiones](docs/13-lenguaje-de-expresiones.md) | Gramática, semántica, funciones y límites de las expresiones `{{ }}` |
 | [Decisiones de arquitectura](docs/adr/README.md) | ADRs: qué se decidió, por qué y qué se descartó |
 
 ## Estado de las decisiones

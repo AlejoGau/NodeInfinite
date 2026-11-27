@@ -90,10 +90,13 @@ type BoardDocument = {
 };
 
 type BoardElement =
-  | { kind: 'sticky'; color: StickyColor; text: string; geometry: Geometry; frameId?: ElementId }
-  | { kind: 'shape'; variant: 'rectangle' | 'diamond' | 'ellipse'; text: string; geometry: Geometry; frameId?: ElementId }
-  | { kind: 'text'; text: string; geometry: Geometry; frameId?: ElementId }
+  | { kind: 'sticky'; color: StickyColor; text: string; geometry: Geometry; frameId?: ElementId; automationRequest?: AutomationRequest }
+  | { kind: 'shape'; variant: 'rectangle' | 'diamond' | 'ellipse'; text: string; geometry: Geometry; frameId?: ElementId; automationRequest?: AutomationRequest }
+  | { kind: 'text'; text: string; geometry: Geometry; frameId?: ElementId; automationRequest?: AutomationRequest }
   | { kind: 'frame'; title: string; geometry: Geometry };   // un marco es un proceso
+
+// Lo pone el negocio con «Quiero que esto se haga solo». Nunca se marca como resuelto: un vínculo gana sobre él.
+type AutomationRequest = { requestedAt: string /* ISO */; note?: string /* hasta 500 */ };
 
 type Geometry = { x: number; y: number; width: number; height: number };
 // Con frameId, la posición es relativa al marco: mover el proceso mueve sus pasos.
@@ -101,7 +104,9 @@ type Geometry = { x: number; y: number; width: number; height: number };
 type Connector = { id: ConnectorId; from: ElementId; to: ElementId; fromSide?: Side; toSide?: Side };
 ```
 
-**Previsto, todavía no implementado:** `meta.schemaVersion` con migraciones al cargar, `zIndex` fraccionario para reordenar sin conflictos, imágenes (`assetId`, con el archivo en S3) y pedidos de automatización (`automationRequest`).
+**Implementado:** el pedido de automatización (`automationRequest`, D12): solo en elementos de contenido dentro de un marco, se conserva al mover y al editar el texto, se borra con el elemento y deshacer lo cubre. Es aditivo, así que `BOARD_SCHEMA_VERSION` no cambió.
+
+**Previsto, todavía no implementado:** `meta.schemaVersion` con migraciones al cargar, `zIndex` fraccionario para reordenar sin conflictos e imágenes (`assetId`, con el archivo en S3).
 
 **Reglas del documento** (implementadas en `BoardStore`):
 - Todo lo que se lee del documento se valida con Zod; lo inválido se ignora.
@@ -114,7 +119,7 @@ El tablero **no guarda vínculos**: los vínculos viven en el documento del fluj
 
 ## Documento del flujo y `FlowDefinition`
 
-El borrador del flujo también vive en un documento Yjs. Al publicarse, se convierte en una `FlowDefinition`: JSON validado e inmutable.
+El borrador del flujo también vive en un documento Yjs, con un `Y.Map` por nodo y otro por sus parámetros (mover y editar a la vez no se pisan), las conexiones por id, los vínculos **con el `elementId` como clave** (la regla «un elemento, un vínculo» se cumple por la estructura aun con conversiones concurrentes) y un mapa `meta` con `schemaVersion` y `processId`. Un documento de una versión más nueva se abre solo para leer. El codec está en `packages/flow-document`. Al publicarse, se convierte en una `FlowDefinition`: JSON validado e inmutable.
 
 ```ts
 type FlowDefinition = {
@@ -134,7 +139,7 @@ type FlowNode = {
   type: string;                    // "core.sendEmail"
   typeVersion: number;             // versión del tipo de nodo, fijada al publicar
   label: string;                   // nombre visible, editable libremente
-  parameters: Record<string, unknown>;
+  parameters: Record<string, JsonValue>; // un valor fijo, o { $expr: "…{{ }}…" } si es una expresión (ADR-0016)
   credentials?: Record<string, CredentialId>;
   policy?: NodePolicy;             // reintentos, timeout, qué hacer ante un error
   position: { x: number; y: number }; // posición en la vista técnica
@@ -157,9 +162,13 @@ type Binding = {
 type NodePolicy = {
   retry?: { maxAttempts: number; backoff: 'fixed' | 'exponential'; initialDelayMs: number };
   timeoutMs?: number;
-  onError: 'fail' | 'continue';    // continue: se activa el puerto "error" del nodo
+  onError: 'fail' | 'continue';    // continue: aparece el puerto implícito "error" (D5); fail no lo tiene
 };
 ```
+
+**Expresiones en los parámetros.** Un parámetro con expresión se guarda como valor etiquetado `{ "$expr": "Hola {{ nodes.recibir_turno.output.nombre }}" }`; cualquier otro valor es fijo y conserva su tipo. Así no hay ambigüedad entre un texto con llaves y una plantilla, y renombrar una clave toca solo expresiones ([ADR-0016](adr/0016-dialecto-de-parametros-y-expresiones-etiquetadas.md), en Propuesta).
+
+**El puerto `error`.** Ningún tipo de nodo lo declara: existe solo si la política efectiva del nodo dice `onError: 'continue'`, y al volver a `fail` las conexiones que salían de él se quitan.
 
 `key` y `label` están separados a propósito. El `label` se puede cambiar sin romper nada; la `key` es lo que referencian las expresiones, y renombrarla es un *refactor* que actualiza todas sus referencias.
 

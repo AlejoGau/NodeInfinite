@@ -65,6 +65,11 @@
   box-shadow: var(--shadow-overlay);
 }
 
+/* El nodo seleccionado brilla con el halo del acento, además del contorno. */
+.react-flow__node-flowNode.selected > .nf-flow-node {
+  box-shadow: var(--shadow-overlay), var(--glow-primary);
+}
+
 /* ---------- Puertos ---------- */
 
 /* Sin tocar transform: xyflow lo usa para ubicar el punto. */
@@ -93,6 +98,7 @@
 .nf-flow-canvas .react-flow__handle.nf-port-connected {
   border-color: var(--primary);
   background: var(--primary);
+  box-shadow: 0 0 8px -1px color-mix(in srgb, var(--primary) 70%, transparent);
 }
 
 .nf-flow-canvas .react-flow__handle.nf-port-error {
@@ -148,6 +154,23 @@
 }
 
 /* ---------- Conexiones ---------- */
+
+/* La conexión seleccionada y la que se está trazando brillan; el resto queda sobrio. */
+.nf-flow-canvas .react-flow__edge.selected .react-flow__edge-path,
+.nf-flow-canvas .react-flow__connection-path {
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--primary) 65%, transparent));
+}
+
+.nf-flow-canvas .react-flow__connection-path {
+  stroke-dasharray: 6 6;
+  animation: nf-flow-dash 0.6s linear infinite;
+}
+
+@keyframes nf-flow-dash {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
 
 .nf-flow-canvas .react-flow__edge-path.nf-edge-error {
   stroke: var(--danger);

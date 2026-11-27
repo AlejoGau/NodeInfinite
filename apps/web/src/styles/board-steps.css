@@ -1,4 +1,52 @@
 /*
- * Tablero: insignia de estado del paso y chip de cobertura del marco.
- * Lo completa U8 (docs/12 §9.8).
+ * Tablero: insignia de estado del paso y chip de cobertura del marco (docs/12-vista-tecnica.md §10.12 y §10.13).
+ * El tablero es siempre claro: estas piezas usan variables fijas de la paleta, no las del tema.
+ *   A automatizar:   --palette-orange-700 sobre --canvas-on-accent → 5,18 : 1
+ *   En construcción: --palette-slate-700 sobre --palette-slate-100 → 9,45 : 1
+ * «En construcción» no usa ámbar, para no confundirse con «Esperando» cuando llegue ese estado.
  */
+
+.nf-step-badge {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  max-width: calc(100% - 8px);
+  padding-inline: 6px 8px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.12);
+}
+
+.nf-step-badge-requested {
+  background: var(--palette-orange-700);
+  color: var(--canvas-on-accent);
+}
+
+.nf-step-badge-progress {
+  background: var(--palette-slate-100);
+  color: var(--palette-slate-700);
+  outline: 1px solid color-mix(in srgb, var(--palette-slate-700) 18%, transparent);
+}
+
+.nf-frame-coverage {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding-inline: 8px;
+  border-radius: 9999px;
+  background: var(--palette-slate-100);
+  color: var(--palette-slate-700);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}

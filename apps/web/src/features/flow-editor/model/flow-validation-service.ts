@@ -35,7 +35,7 @@ export class FlowValidationService {
   private readonly schedule: ScheduleFn;
   private readonly validator: FlowValidator;
   private readonly listeners = new Set<() => void>();
-  private readonly unsubscribeStore: () => void;
+  private unsubscribeStore: () => void;
 
   private result: FlowValidationResult;
   private summaries = new Map<NodeId, NodeIssueSummary>();
@@ -81,13 +81,24 @@ export class FlowValidationService {
     for (const listener of this.listeners) listener();
   }
 
+  /**
+   * Vuelve a escuchar el store después de dispose() y revalida. Hace que el ciclo «crear en useState, liberar en la
+   * limpieza de un efecto» sobreviva al montaje doble de StrictMode: el efecto llama a resume() y su limpieza a
+   * dispose(). Sin dispose() previo no hace nada.
+   */
+  resume(): void {
+    if (!this.disposed) return;
+    this.disposed = false;
+    this.unsubscribeStore = this.store.subscribe(() => this.scheduleValidation());
+    this.refresh();
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
     this.cancelPending?.();
     this.cancelPending = null;
     this.unsubscribeStore();
-    this.listeners.clear();
   }
 
   private scheduleValidation(): void {

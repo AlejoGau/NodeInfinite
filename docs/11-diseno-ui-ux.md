@@ -18,6 +18,12 @@ La guía visual y de interacción de NodeInfinite: principios, tokens (color, ti
 ## Dirección visual
 
 - **Estilo:** plano y colorido, con micro-interacciones, sobre una base de grilla clara y jerarquía tipográfica. *(Ajustado el 2026-11-26 a pedido del responsable del producto: más color y más movimiento.)*
+- **Herramienta profesional con un toque futurista** *(ajuste del 2026-11-27)*: base de herramienta profesional (capas de profundidad, jerarquía precisa, movimiento sobrio) con un brillo medido solo en lo activo. Se descartó el estilo "cyberpunk" (neón, glitch): demasiado.
+  - Neutros fríos y un modo oscuro más profundo, pensado como "modo técnico".
+  - Sombras en capas con un filo de luz interior (`inset 0 1px 0`), como vidrio pero sin desenfoque.
+  - `--glow-primary`: halo del acento en el nodo seleccionado, los puertos conectados y la conexión que se está trazando (que además se anima). Nada más brilla.
+  - Los procesos del tablero se iluminan al pasar el mouse.
+  - JetBrains Mono (licencia OFL) para claves, expresiones y datos; títulos con interletrado más cerrado.
 - **Color con propósito:** cada opción, herramienta y proceso tiene su tono y su ícono ([paleta categórica](#paleta-categórica)). El color ayuda a reconocer, nunca es la única pista.
 - **Degradado de marca** (verde azulado → celeste → violeta): solo decorativo (logo, barra de progreso, filo de la barra superior, encabezado del asistente, ilustraciones). Nunca detrás de texto.
 - **Sombras con función:** marcan elevación real (menús, paneles, botones, nodo seleccionado o arrastrado).
@@ -107,6 +113,23 @@ El usuario elige el color de notas y formas entre seis opciones fijas, todas con
 | Celeste | `#BFDBFE` | 10,30 : 1 |
 
 En modo oscuro, el lienzo del tablero sigue claro por defecto (es un documento, como una hoja), con la opción de oscurecerlo.
+
+**Insignias de estado del paso** (`styles/board-steps.css`): como el tablero es siempre claro, usan variables fijas de la paleta y no las del tema. «A automatizar»: fondo `--palette-orange-700`, texto `--canvas-on-accent` (5,18 : 1). «En construcción» y el chip de cobertura del marco: fondo `--palette-slate-100`, texto `--palette-slate-700` (9,45 : 1). «En construcción» no usa ámbar, para no confundirse con «Esperando» cuando llegue ese estado.
+
+### Tokens de la vista técnica
+
+La vista técnica **sigue el tema de la app** (claro u oscuro): un `useTheme` compartido y `forceColorMode={theme}` en xyflow; las variables `--xy-*` se redefinen bajo `.nf-flow-canvas` (`styles/flow-canvas.css`) a partir de los tokens (D16). Tokens nuevos:
+
+| Token | Para qué |
+|---|---|
+| `--flow-canvas`, `--flow-dot`, `--flow-edge` | Fondo del lienzo técnico, sus puntos y las conexiones |
+| `--category-trigger` … `--category-subprocess`, `--category-foreground` | Baldosa de cada categoría de nodo (también en la paleta y en el diálogo de conversión) |
+| `--glow-primary`, `--shadow-glow` | El único brillo: nodo seleccionado, puertos conectados y la conexión que se traza |
+| `--warning-tint`, `--danger-tint` | Fondos de avisos y estados de error (banner de solo lectura, `EmptyState` de error) |
+| `--z-index-canvas-ui`, `--z-index-panel`, `--z-index-overlay`, `--z-index-toast` | Capas: controles del lienzo, inspector superpuesto (1024–1279 px), popovers y tooltips, avisos |
+| `--font-mono` | Claves, expresiones y datos |
+
+**Pendiente de decisión (D10):** la vista técnica usa el teclado de este documento (`disableKeyboardA11y` de xyflow y manejo propio: flechas entre vecinos, `Shift`+flechas para mover 16 px). El tablero quedó como estaba; alinearlo, y guardar en el documento los movimientos con flechas, lo decide el responsable del producto.
 
 ## Tipografía
 
@@ -231,7 +254,8 @@ El movimiento explica qué pasó (de dónde vino algo, qué cambió); no es deco
 | Versión publicada | Versión en uso |
 
 - **Proceso vacío:** se ofrecen plantillas del rubro o "Dibujar desde cero", con una guía de tres pasos: dibujá los pasos, unilos con flechas, marcá lo que querés automatizar.
-- **Pedir una automatización:** desde el menú contextual del elemento o desde el panel derecho.
+- **Pedir una automatización:** desde la barra del elemento seleccionado («Quiero que esto se haga solo», con una nota opcional). Fuera de un marco, el botón queda con `aria-disabled` y explica que hay que ponerlo dentro de un proceso.
+- **Cambio de vista:** en la barra superior, el control segmentado «Negocio | Técnica» (enlaces reales, `aria-current` en el activo) y, en la vista técnica, el selector de proceso con el color del proceso, el mismo del marco (`PROCESS_HUES`).
 
 ## Vista técnica
 

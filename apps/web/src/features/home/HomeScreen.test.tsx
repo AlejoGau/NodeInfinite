@@ -4,9 +4,12 @@ import '../../test/dom-setup';
 import type { BusinessProfile } from '@nodeinfinite/contracts';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToastProvider } from '../../components/ui/toast';
+import { fixtureCatalogSource } from '../../test/fixtures/catalog-source';
+import { stubViewportWidth } from '../../test/viewport';
+import { memoryFlowPersistence } from '../flow-document';
 import { HomeScreen } from './HomeScreen';
 
 const PROFILE: BusinessProfile = {
@@ -28,12 +31,20 @@ function renderHome() {
   );
   return render(
     <ToastProvider>
-      <HomeScreen profile={PROFILE} />
+      <HomeScreen
+        profile={PROFILE}
+        catalogSource={fixtureCatalogSource}
+        flowPersistence={memoryFlowPersistence}
+      />
     </ToastProvider>,
   );
 }
 
 describe('HomeScreen', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
   it('muestra el tablero vacío, el negocio y el asistente en modo básico', async () => {
     renderHome();
 
@@ -102,5 +113,39 @@ describe('HomeScreen', () => {
     await user.type(editor, 'Comprar tinturas');
     await user.keyboard('{Escape}');
     expect(await screen.findByText('Comprar tinturas')).toBeTruthy();
+  });
+
+  it('el cambio de vista cambia la URL, sin procesos muestra el estado vacío y «atrás» vuelve al tablero', async () => {
+    stubViewportWidth(1440);
+    const user = userEvent.setup();
+    renderHome();
+    await screen.findByText('Tu tablero está vacío');
+
+    const views = screen.getByRole('navigation', { name: 'Vista' });
+    expect(within(views).getByRole('link', { name: 'Negocio' }).getAttribute('aria-current')).toBe('page');
+    await user.click(within(views).getByRole('link', { name: 'Técnica' }));
+
+    expect(window.location.pathname).toBe('/flow');
+    expect(await screen.findByText('Todavía no hay procesos')).toBeTruthy();
+    expect(within(views).getByRole('link', { name: 'Técnica' }).getAttribute('aria-current')).toBe('page');
+    // El asistente es de la vista negocio.
+    expect(screen.queryByRole('complementary', { name: 'Asistente' })).toBeNull();
+
+    window.history.back();
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    expect(await screen.findByText('Tu tablero está vacío')).toBeTruthy();
+  });
+
+  it('por debajo de 768 px, «Técnica» queda con aria-disabled y no navega', async () => {
+    stubViewportWidth(600);
+    const user = userEvent.setup();
+    renderHome();
+    await screen.findByText('Tu tablero está vacío');
+
+    const technical = screen.getByRole('link', { name: 'Técnica' });
+    expect(technical.getAttribute('aria-disabled')).toBe('true');
+    expect(technical.getAttribute('data-tooltip')).toBe('La vista técnica necesita una pantalla más grande');
+    await user.click(technical);
+    expect(window.location.pathname).toBe('/');
   });
 });

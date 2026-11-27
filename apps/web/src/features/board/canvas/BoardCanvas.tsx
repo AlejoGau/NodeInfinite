@@ -12,6 +12,7 @@ import {
   type EdgeChangeset,
   type NodeChangeset,
   type OnSelectionChangeParams,
+  type Viewport,
 } from '@xyflow/react';
 import { MessagesSquare, StickyNote, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
@@ -24,6 +25,7 @@ import { t } from '../../../i18n/t';
 import { cx, isEditableTarget, prefersReducedMotion } from '../../../shared/dom';
 import { newId } from '../../../shared/ids';
 import { useBoardSnapshot } from '../use-board';
+import type { BoardHistory, BoardStepsApi } from '../conversion';
 import type { BoardStore, GeometryUpdate } from '../model/board-store';
 import { createElement, type NewElementKind } from '../model/element-factory';
 import { absoluteRect, cascadePoint, findFrameAt, type Point, type Rect } from '../model/geometry';
@@ -32,12 +34,20 @@ import { BoardToolbar, TOOL_SHORTCUTS } from './BoardToolbar';
 import { isElementSide, toFlowEdges, toFlowNodes, type BoardEdge, type BoardNode } from './flow-adapter';
 import { boardNodeTypes } from './nodes';
 
-export type FocusRequest = { elementId: string; nonce: number };
+/** Encuadrar un elemento; con `select`, además seleccionarlo (por ejemplo, al llegar con «Ver en el tablero»). */
+export type FocusRequest = { elementId: string; nonce: number; select?: boolean };
 
-type BoardCanvasProps = {
+export type BoardCanvasProps = {
   store: BoardStore;
   focusRequest: FocusRequest | null;
   onOpenAssistant: () => void;
+  /** Por defecto, la del store. En la vista negocio, la del UndoCoordinator (deshace también conversiones). */
+  history?: BoardHistory;
+  /** Sin esto, el tablero se ve como antes de la vista técnica. */
+  steps?: BoardStepsApi | null;
+  initialViewport?: Viewport | null;
+  onViewportChange?: (viewport: Viewport) => void;
+  onSelectionChange?: (elementIds: readonly string[]) => void;
 };
 
 const MINIMAP_COLORS: Record<BoardElement['kind'], string> = {
@@ -48,7 +58,16 @@ const MINIMAP_COLORS: Record<BoardElement['kind'], string> = {
 };
 
 /** El lienzo libre del inicio: notas, formas, texto, flechas y procesos (marcos). */
-export function BoardCanvas({ store, focusRequest, onOpenAssistant }: BoardCanvasProps) {
+export function BoardCanvas({
+  store,
+  focusRequest,
+  onOpenAssistant,
+  history,
+  steps = null,
+  initialViewport = null,
+  onViewportChange,
+  onSelectionChange: notifySelection,
+}: BoardCanvasProps) {
   const snapshot = useBoardSnapshot(store);
   const flow = useReactFlow<BoardNode, BoardEdge>();
   const showToast = useToast();
@@ -56,13 +75,16 @@ export function BoardCanvas({ store, focusRequest, onOpenAssistant }: BoardCanva
 
   // Los nodos del lienzo arrancan con el documento y después lo siguen por suscripción.
   // Lo que es solo de la vista (selección, arrastre en curso) vive acá y no en el documento.
-  const [nodes, setNodes] = useState<BoardNode[]>(() => toFlowNodes(store.getSnapshot().elements, [], null));
+  const [nodes, setNodes] = useState<BoardNode[]>(() =>
+    toFlowNodes(store.getSnapshot().elements, [], null, steps),
+  );
   const [edges, setEdges] = useState<BoardEdge[]>(() => toFlowEdges(store.getSnapshot().connectors, []));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [connectFromId, setConnectFromId] = useState<string | null>(null);
   const pendingSelection = useRef<ReadonlySet<string> | null>(null);
   const nodesRef = useRef(nodes);
-  const didInitialFit = useRef(false);
+  // Con una cámara guardada (al volver de la vista técnica) no se vuelve a encuadrar todo.
+  const didInitialFit = useRef(initialViewport !== null);
 
   useEffect(() => {
     nodesRef.current = nodes;
@@ -76,10 +98,20 @@ export function BoardCanvas({ store, focusRequest, onOpenAssistant }: BoardCanva
         const { elements, connectors } = store.getSnapshot();
         const forced = pendingSelection.current;
         pendingSelection.current = null;
-        setNodes((previous) => toFlowNodes(elements, previous, forced));
+        setNodes((previous) => toFlowNodes(elements, previous, forced, steps));
         setEdges((previous) => toFlowEdges(connectors, previous));
       }),
-    [store],
+    [store, steps],
+  );
+
+  // Los estados de los pasos cambian sin que cambie el tablero (un flujo que carga, una conversión).
+  useEffect(
+    () =>
+      steps?.subscribe(() => {
+        const { elements } = store.getSnapshot();
+        setNodes((previous) => toFlowNodes(elements, previous, null, steps));
+      }),
+    [store, steps],
   );
 
   // Al abrir, encuadrar lo que ya había.
@@ -93,9 +125,13 @@ export function BoardCanvas({ store, focusRequest, onOpenAssistant }: BoardCanva
   // Encuadrar un elemento pedido desde afuera (por ejemplo, un proceso que agregó el asistente).
   useEffect(() => {
     if (!focusRequest) return;
+    const { elementId, select } = focusRequest;
     const timer = window.setTimeout(() => {
+      // La selección se aplica acá, en el callback, y no en el cuerpo del efecto.
+      if (select)
+        setNodes((current) => current.map((node) => ({ ...node, selected: node.id === elementId })));
       void flow.fitView({
-        nodes: [{ id: focusRequest.elementId }],
+        nodes: [{ id: elementId }],
         padding: 0.25,
         maxZoom: 1.1,
         duration: prefersReducedMotion() ? 0 : 400,
@@ -106,15 +142,28 @@ export function BoardCanvas({ store, focusRequest, onOpenAssistant }: BoardCanva
 
   // ---------- Acciones ----------
 
+  const undo = useCallback(() => (history ? history.undo() : store.undo()), [history, store]);
+  const redo = useCallback(() => (history ? history.redo() : store.redo()), [history, store]);
+
   const removeWithUndo = useCallback(
     (elementIds: readonly string[], connectorIds: readonly string[] = []) => {
+      // Los nodos de un paso vinculado no se borran: el vínculo queda huérfano en Pendientes (docs/12 §10.13).
+      const hadAutomation = elementIds.some((id) => {
+        const status = steps?.getStatus(id)?.status;
+        return status !== undefined && status !== 'automationRequested';
+      });
       const removed = store.remove({ elementIds, connectorIds });
       if (removed === 0) return;
-      showToast(removed === 1 ? t('board.toast.deletedOne') : t('board.toast.deletedMany', { count: removed }), {
+      const message = hadAutomation
+        ? t('conversion.toast.deletedBound')
+        : removed === 1
+          ? t('board.toast.deletedOne')
+          : t('board.toast.deletedMany', { count: removed });
+      showToast(message, {
         action: { label: t('board.toast.undo'), onAction: () => store.undo() },
       });
     },
-    [store, showToast],
+    [store, showToast, steps],
   );
 
   const viewportCenter = useCallback((): Point => {
@@ -136,7 +185,11 @@ export function BoardCanvas({ store, focusRequest, onOpenAssistant }: BoardCanva
           element = {
             ...element,
             frameId: frame.id,
-            geometry: { ...element.geometry, x: element.geometry.x - frame.geometry.x, y: element.geometry.y - frame.geometry.y },
+            geometry: {
+              ...element.geometry,
+              x: element.geometry.x - frame.geometry.x,
+              y: element.geometry.y - frame.geometry.y,
+            },
           };
         }
       }
@@ -154,7 +207,13 @@ export function BoardCanvas({ store, focusRequest, onOpenAssistant }: BoardCanva
       const source = current.elementsById.get(from);
       const target = current.elementsById.get(to);
       if (!source || !target) return;
-      const sides = fromSide && toSide ? { fromSide, toSide } : facingSides(absoluteRect(source, current.elementsById), absoluteRect(target, current.elementsById));
+      const sides =
+        fromSide && toSide
+          ? { fromSide, toSide }
+          : facingSides(
+              absoluteRect(source, current.elementsById),
+              absoluteRect(target, current.elementsById),
+            );
       store.addConnector({ from, to, ...sides });
     },
     [store],
@@ -172,7 +231,12 @@ export function BoardCanvas({ store, focusRequest, onOpenAssistant }: BoardCanva
         if (!element) continue;
 
         if (element.kind === 'frame' || (node.parentId && draggedIds.has(node.parentId))) {
-          updates.push({ id: node.id, x: node.position.x, y: node.position.y, frameId: node.parentId ?? null });
+          updates.push({
+            id: node.id,
+            x: node.position.x,
+            y: node.position.y,
+            frameId: node.parentId ?? null,
+          });
           continue;
         }
 
@@ -184,7 +248,12 @@ export function BoardCanvas({ store, focusRequest, onOpenAssistant }: BoardCanva
         const frame = findFrameAt(center, current.elements);
         updates.push(
           frame
-            ? { id: node.id, x: absolute.x - frame.geometry.x, y: absolute.y - frame.geometry.y, frameId: frame.id }
+            ? {
+                id: node.id,
+                x: absolute.x - frame.geometry.x,
+                y: absolute.y - frame.geometry.y,
+                frameId: frame.id,
+              }
             : { id: node.id, x: absolute.x, y: absolute.y, frameId: null },
         );
       }
@@ -209,15 +278,32 @@ export function BoardCanvas({ store, focusRequest, onOpenAssistant }: BoardCanva
         // Al redimensionar un proceso desde la izquierda o arriba, su contenido se acomoda: se guarda también.
         if (element.kind === 'frame') {
           for (const node of nodesRef.current) {
-            if (node.parentId === id) updates.push({ id: node.id, x: node.position.x, y: node.position.y, frameId: id });
+            if (node.parentId === id)
+              updates.push({ id: node.id, x: node.position.x, y: node.position.y, frameId: id });
           }
         }
         store.applyGeometry(updates);
       },
       remove: (id) => removeWithUndo([id]),
       startConnecting: (id) => setConnectFromId((current) => (current === id ? null : id)),
+      steps,
+      requestAutomation: (id, note) => {
+        steps?.closeAutomationRequest();
+        if (!store.requestAutomation(id, note)) return;
+        showToast(t('conversion.toast.requested'), {
+          tone: 'success',
+          action: { label: t('conversion.toast.undo'), onAction: () => store.undo() },
+        });
+      },
+      cancelAutomationRequest: (id) => {
+        if (!store.cancelAutomationRequest(id)) return;
+        showToast(t('conversion.toast.requestRemoved'), {
+          action: { label: t('conversion.toast.undo'), onAction: () => store.undo() },
+        });
+      },
+      notifyOutsideFrame: () => showToast(t('conversion.outsideFrame')),
     }),
-    [editingId, connectFromId, store, removeWithUndo],
+    [editingId, connectFromId, store, removeWithUndo, steps, showToast],
   );
 
   // ---------- Eventos del lienzo ----------
@@ -241,17 +327,19 @@ export function BoardCanvas({ store, focusRequest, onOpenAssistant }: BoardCanva
 
   const onSelectionChange = useCallback(
     ({ nodes: selected }: OnSelectionChangeParams<BoardNode, BoardEdge>) => {
+      notifySelection?.(selected.map((node) => node.id));
       if (!connectFromId) return;
       const [target] = selected;
       if (selected.length !== 1 || !target || target.id === connectFromId) return;
       connect(connectFromId, target.id);
       setConnectFromId(null);
     },
-    [connectFromId, connect],
+    [connectFromId, connect, notifySelection],
   );
 
   const handleDoubleClick = (event: ReactMouseEvent) => {
-    if (!(event.target instanceof HTMLElement) || !event.target.classList.contains('react-flow__pane')) return;
+    if (!(event.target instanceof HTMLElement) || !event.target.classList.contains('react-flow__pane'))
+      return;
     addElement('sticky', flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
   };
 
@@ -268,12 +356,12 @@ export function BoardCanvas({ store, focusRequest, onOpenAssistant }: BoardCanva
       const withModifier = event.ctrlKey || event.metaKey;
       if (withModifier && key === 'z' && !event.shiftKey) {
         event.preventDefault();
-        store.undo();
+        undo();
         return;
       }
       if (withModifier && (key === 'y' || (key === 'z' && event.shiftKey))) {
         event.preventDefault();
-        store.redo();
+        redo();
         return;
       }
       if (withModifier || event.altKey) return;
@@ -299,7 +387,7 @@ export function BoardCanvas({ store, focusRequest, onOpenAssistant }: BoardCanva
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [store, addElement, connectFromId]);
+  }, [undo, redo, addElement, connectFromId]);
 
   const isEmpty = snapshot.elements.length === 0;
 
@@ -324,6 +412,8 @@ export function BoardCanvas({ store, focusRequest, onOpenAssistant }: BoardCanva
           onNodeDoubleClick={(_, node) => setEditingId(node.id)}
           onSelectionChange={onSelectionChange}
           onPaneClick={() => setConnectFromId(null)}
+          onMoveEnd={(_, viewport) => onViewportChange?.(viewport)}
+          {...(initialViewport ? { defaultViewport: initialViewport } : {})}
           connectionMode={ConnectionMode.Loose}
           deleteKeyCode={['Backspace', 'Delete']}
           zoomOnDoubleClick={false}
@@ -347,11 +437,11 @@ export function BoardCanvas({ store, focusRequest, onOpenAssistant }: BoardCanva
 
           <Panel position="center-left">
             <BoardToolbar
-              canUndo={snapshot.canUndo}
-              canRedo={snapshot.canRedo}
+              canUndo={history ? history.canUndo : snapshot.canUndo}
+              canRedo={history ? history.canRedo : snapshot.canRedo}
               onAdd={addElement}
-              onUndo={() => store.undo()}
-              onRedo={() => store.redo()}
+              onUndo={undo}
+              onRedo={redo}
             />
           </Panel>
 
@@ -362,13 +452,20 @@ export function BoardCanvas({ store, focusRequest, onOpenAssistant }: BoardCanva
                 className="nf-enter flex items-center gap-2 rounded-lg border border-border bg-surface py-1.5 pr-1.5 pl-3 text-sm text-foreground shadow-raised"
               >
                 {t('board.connect.hint')}
-                <IconButton size="sm" label={t('toast.dismiss')} icon={<X size={16} />} onClick={() => setConnectFromId(null)} />
+                <IconButton
+                  size="sm"
+                  label={t('toast.dismiss')}
+                  icon={<X size={16} />}
+                  onClick={() => setConnectFromId(null)}
+                />
               </div>
             </Panel>
           )}
         </ReactFlow>
 
-        {isEmpty && <EmptyBoardHint onAddSticky={() => addElement('sticky')} onOpenAssistant={onOpenAssistant} />}
+        {isEmpty && (
+          <EmptyBoardHint onAddSticky={() => addElement('sticky')} onOpenAssistant={onOpenAssistant} />
+        )}
       </div>
     </BoardUiContext>
   );
@@ -381,15 +478,33 @@ const SAMPLE_NOTES: ReadonlyArray<{ color: string; rotate: number; x: number; y:
   { color: 'var(--sticky-blue)', rotate: -2, x: 148, y: 14 },
 ];
 
-function EmptyBoardHint({ onAddSticky, onOpenAssistant }: { onAddSticky: () => void; onOpenAssistant: () => void }) {
+function EmptyBoardHint({
+  onAddSticky,
+  onOpenAssistant,
+}: {
+  onAddSticky: () => void;
+  onOpenAssistant: () => void;
+}) {
   return (
     <div className="pointer-events-none absolute inset-0 z-(--z-index-canvas-ui) grid place-items-center p-6">
       <div className="nf-pop pointer-events-auto w-full max-w-md overflow-hidden rounded-2xl border border-border bg-surface text-center text-foreground shadow-overlay">
         <div aria-hidden="true" className="bg-brand-wash relative h-32 border-b border-border">
           <div className="absolute top-7 left-1/2 h-20 w-[212px] -translate-x-1/2">
             <svg className="absolute inset-0 overflow-visible" viewBox="0 0 212 80" fill="none">
-              <path className="nf-draw" d="M 46 40 C 60 20, 90 20, 110 36" stroke="var(--canvas-stroke)" strokeWidth="2" strokeLinecap="round" />
-              <path className="nf-draw" d="M 120 36 C 140 50, 160 50, 176 40" stroke="var(--canvas-stroke)" strokeWidth="2" strokeLinecap="round" />
+              <path
+                className="nf-draw"
+                d="M 46 40 C 60 20, 90 20, 110 36"
+                stroke="var(--canvas-stroke)"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+              <path
+                className="nf-draw"
+                d="M 120 36 C 140 50, 160 50, 176 40"
+                stroke="var(--canvas-stroke)"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
             </svg>
             {SAMPLE_NOTES.map((note, index) => (
               <span
@@ -410,7 +525,11 @@ function EmptyBoardHint({ onAddSticky, onOpenAssistant }: { onAddSticky: () => v
           <h2 className="text-xl font-bold tracking-tight">{t('board.empty.title')}</h2>
           <p className="mt-2 text-muted-foreground">{t('board.empty.body')}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <Button variant="secondary" icon={<StickyNote aria-hidden="true" size={18} />} onClick={onAddSticky}>
+            <Button
+              variant="secondary"
+              icon={<StickyNote aria-hidden="true" size={18} />}
+              onClick={onAddSticky}
+            >
               {t('board.empty.addSticky')}
             </Button>
             <Button icon={<MessagesSquare aria-hidden="true" size={18} />} onClick={onOpenAssistant}>

@@ -20,10 +20,21 @@ Hecho (2026-11-26):
 
 Falta para cerrarlo:
 - Probarlo con 3 a 5 dueños de negocios reales y ajustar.
-- Imágenes en el tablero, flechas a un punto libre, vista de lista de pasos para lectores de pantalla.
+- Imágenes en el tablero, flechas a un punto libre, vista de lista de pasos del tablero para lectores de pantalla (la vista técnica ya tiene la suya).
 - Editar el perfil del negocio después del cuestionario.
 
-En curso: **vista técnica** ([docs/12-vista-tecnica.md](12-vista-tecnica.md)). Está hecha la ola 1 de 4: contratos del flujo, lenguaje de expresiones y documento del flujo.
+Hecho (2026-11-27): **vista técnica** ([docs/12-vista-tecnica.md](12-vista-tecnica.md)), las cuatro olas, sin servidor:
+- Contratos del flujo, lenguaje de expresiones ([13](13-lenguaje-de-expresiones.md)), documento Yjs del flujo y reglas del flujo compartibles con el backend (`flow-rules`).
+- Contrato de nodos y los 12 nodos básicos, con el catálogo generado como JSON.
+- Lienzo técnico con paleta (`Ctrl K`), conexiones sin arrastre, inspector generado desde el JSON Schema, selector de datos, panel de Problemas, Pendientes y Lista de pasos.
+- En el tablero: estado de cada paso («A automatizar», «En construcción»), cobertura del marco, pedido de automatización, conversión de un elemento en nodo con sugerencias y su razón, conexiones sugeridas, vincular con un nodo existente y `Ctrl+Z` que deshace conversiones.
+- Cambio de vista Negocio | Técnica con URLs (`/p/:id/board`, `/p/:id/flow?node=`), selector de proceso y navegación en los dos sentidos.
+
+Pendiente de la vista técnica:
+- Probar y Publicar, ejecuciones de prueba y el selector de datos con datos reales: necesitan el motor y la api (Fase 1).
+- Credenciales: hoy una credencial requerida es una advertencia (`FLOW_CREDENTIAL_PENDING`, D11).
+- Sincronizar pestañas y colaborar en vivo: necesita el rol `collab`.
+- Decisiones abiertas para el responsable del producto: aceptar o no ADR-0015 y ADR-0016 (en **Propuesta**), y D10 (alinear el teclado del tablero con el de la vista técnica y persistir sus movimientos con flechas).
 
 ### Orden de trabajo (decidido el 2026-11-27)
 

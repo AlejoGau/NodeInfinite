@@ -136,12 +136,14 @@ function sourceForPlacement(
 
 /**
  * Borra con aviso "Deshacer" (useToast) y devuelve lo que borró. Las conexiones de los nodos borrados se van con ellos;
- * las demás conexiones elegidas se borran aparte, y "Deshacer" revierte los dos pasos.
+ * las demás conexiones elegidas se borran aparte, y "Deshacer" revierte los dos pasos. Con `bindingLabels`, borrar el
+ * único nodo de un paso del tablero avisa que ese paso volvió a ser documentación (docs/12 §10.13).
  */
 export function deleteWithUndo(
   store: FlowStore,
   selection: { nodeIds: readonly NodeId[]; edgeIds: readonly EdgeId[] },
   showToast: ShowToast,
+  options: { readonly bindingLabels?: ReadonlyMap<NodeId, string> } = {},
 ): { removedNodes: number; removedEdges: number; unboundElementIds: readonly string[] } {
   const before = store.getSnapshot();
   const [firstId] = selection.nodeIds;
@@ -158,14 +160,20 @@ export function deleteWithUndo(
   };
   if (steps === 0) return result;
 
+  const unboundLabel =
+    result.removedNodes === 1 && firstId !== undefined && removed.unboundElementIds.length > 0
+      ? options.bindingLabels?.get(firstId)
+      : undefined;
   const message =
-    result.removedNodes === 1 && firstLabel !== undefined
-      ? t('flowEditor.toast.deletedNode', { label: firstLabel })
-      : result.removedNodes > 1
-        ? t('flowEditor.toast.deletedNodes', { count: result.removedNodes })
-        : result.removedEdges === 1
-          ? t('flowEditor.toast.deletedEdge')
-          : t('flowEditor.toast.deletedEdges', { count: result.removedEdges });
+    unboundLabel !== undefined
+      ? t('workspace.toast.deletedBoundNode', { label: unboundLabel })
+      : result.removedNodes === 1 && firstLabel !== undefined
+        ? t('flowEditor.toast.deletedNode', { label: firstLabel })
+        : result.removedNodes > 1
+          ? t('flowEditor.toast.deletedNodes', { count: result.removedNodes })
+          : result.removedEdges === 1
+            ? t('flowEditor.toast.deletedEdge')
+            : t('flowEditor.toast.deletedEdges', { count: result.removedEdges });
   showToast(message, {
     action: {
       label: t('flowEditor.toast.undo'),

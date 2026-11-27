@@ -54,9 +54,13 @@ Cada paso muestra su estado:
 
 El ícono depende de la categoría del primer nodo vinculado: disparador, automático, decisión o tarea humana. Si un paso agrupa varios nodos, su estado es el peor de ellos.
 
+**Hoy (sin servidor ni versiones publicadas)** se alcanzan tres estados: documentación (sin insignia), **A automatizar** (`WandSparkles`, fondo naranja) y **En construcción** (la baldosa de la categoría del primer nodo, fondo gris; con errores, el tooltip «Falta configurar 2 cosas»). La insignia es una píldora abajo a la izquierda del elemento, y el estado se suma a su nombre accesible («Nota: Le confirmo el horario. Estado: En construcción.»). Mientras el flujo del proceso carga no se muestra nada, para no parpadear. Los estados los calcula `StepStatusStore` (`features/board/conversion`) con `deriveStepStatus` de `flow-rules`: el vínculo gana sobre el pedido.
+
 ### Cobertura de automatización
 
 Cada proceso muestra qué parte de sus pasos está automatizada en la versión activa. Es la medida del principio de *automatización gradual*: el dueño ve cómo avanza su proceso, de "todo a mano" a "casi todo solo".
+
+Hoy, sin versiones activas, el encabezado del marco muestra el chip «2 de 5 pasos en construcción» cuando al menos uno lo está.
 
 ### Asistente
 
@@ -71,7 +75,7 @@ Usa el perfil del negocio (cuestionario inicial) como contexto. Funciona con IA 
 
 ### Pedidos de automatización
 
-El negocio selecciona un paso y elige "Quiero que esto se haga solo", con una nota opcional. El pedido se guarda en el documento del tablero y aparece en la lista de pendientes del técnico. Cuando el técnico vincula el elemento, el pedido queda resuelto.
+El negocio selecciona un paso y elige "Quiero que esto se haga solo", con una nota opcional (hasta 500 caracteres). El pedido se guarda en el documento del tablero, como un campo del elemento (`automationRequest`), y aparece en Pendientes de la vista técnica. Con un pedido activo, el mismo botón lo quita. Fuera de un marco no se puede pedir: el botón explica que hay que ponerlo dentro de un proceso. Cuando el técnico vincula el elemento, el pedido queda resuelto sin escribir nada en el tablero.
 
 ## Vista técnica
 
@@ -83,6 +87,8 @@ El negocio selecciona un paso y elige "Quiero que esto se haga solo", con una no
 - **Publicar y activar**, con una nota de qué cambió. Ver el [modelo de dominio](04-modelo-de-dominio.md#proceso).
 - **Lista de pendientes:** pedidos de automatización, vínculos huérfanos y pasos en construcción.
 
+**Hoy** la vista técnica (`/p/:processId/flow`, docs/12) tiene el lienzo con paleta (`Ctrl K`), conexiones sin arrastre («Conexiones…»), el inspector generado desde el JSON Schema, un panel inferior con **Problemas**, **Pendientes** y **Lista de pasos** (la alternativa sin lienzo: una tabla en orden topológico) y las acciones Probar y Publicar, deshabilitadas hasta que haya servidor. Entre 768 y 1023 px se muestra solo para leer; por debajo de 768 px no está disponible.
+
 ## Conversión: de elemento a nodo
 
 En esta etapa la conversión es manual: el técnico elige el tipo de nodo. La arquitectura deja preparado el lugar para que, más adelante, una IA lo sugiera ([ADR-0010](adr/0010-conversion-manual-con-ia-prevista.md)).
@@ -90,16 +96,16 @@ En esta etapa la conversión es manual: el técnico elige el tipo de nodo. La ar
 ### Convertir un elemento
 
 1. El técnico selecciona un elemento del tablero y elige **"Convertir en paso automatizado"**.
-2. Se abre el catálogo con un buscador. Las sugerencias salen del texto del elemento, comparado con las palabras clave de cada tipo de nodo: "mandar WhatsApp" sugiere "Enviar WhatsApp".
+2. Se abre el catálogo con un buscador. Las sugerencias salen del texto del elemento, comparado con las palabras clave de cada tipo de nodo: "mandar WhatsApp" sugiere "Enviar WhatsApp". Cada sugerencia dice por qué («Porque el paso habla de «mandar» y «recordatorio»»). El diálogo se abre desde la vista negocio y nunca dice «nodo»: habla de pasos.
 3. Al elegir un tipo, en **una sola transacción** sobre el documento del flujo:
    - se crea el nodo, con `label` igual al texto del elemento y `key` derivada de él (`recibir_turno`);
    - se crea el vínculo entre el elemento y el nodo.
 4. Si el elemento tiene conectores hacia o desde elementos ya vinculados, se **sugieren** las conexiones equivalentes en el flujo. Se sugieren, no se crean: una flecha del tablero no siempre es una conexión técnica.
-5. El paso pasa a "En construcción" hasta que sus parámetros son válidos y se publica.
+5. El paso pasa a "En construcción" hasta que sus parámetros son válidos y se publica. Un aviso ofrece «Ver en vista técnica» y «Deshacer».
 
 ### Otras operaciones
 
-- **Vincular a nodos existentes:** se elige un elemento y uno o varios nodos ya creados. Así se arma un paso de negocio que es un grupo de nodos.
+- **Vincular a nodos existentes:** se elige un elemento y uno o varios nodos ya creados. Así se arma un paso de negocio que es un grupo de nodos. Hoy, la pestaña «Usar pasos que ya existen» del diálogo vincula con un nodo sin vínculo.
 - **Desvincular:** el elemento vuelve a ser documentación. Los nodos quedan en el flujo.
 - **Borrar un elemento vinculado:** sus nodos **no se borran**. El vínculo queda huérfano y aparece en los pendientes del técnico, que decide si los borra o los vincula a otro elemento. Un cambio visual nunca borra lógica sin confirmación.
 - **Borrar un nodo vinculado:** el elemento sigue en el tablero y vuelve a ser documentación, con un aviso.
@@ -123,13 +129,15 @@ Hay dos tipos de documento Yjs, sincronizados por el rol `collab` (Hocuspocus) y
 
 El límite entre documentos coincide con el límite de permisos. El servidor abre en solo lectura el documento que el usuario no puede editar, y esa es la forma confiable de hacer cumplir el permiso: un CRDT acepta cualquier cambio de quien tenga escritura, así que no se puede filtrar campo por campo. Por eso los vínculos están en el documento del flujo: convertir es una acción técnica, y crear el nodo y su vínculo tiene que ser atómico.
 
-La vista negocio abre el documento del flujo en solo lectura, para saber qué elementos están vinculados y a qué tipo de nodo. Los parámetros no tienen secretos (las credenciales se referencian por id), así que esa lectura no expone nada sensible.
+La vista negocio abre el documento del flujo en solo lectura, para saber qué elementos están vinculados y a qué tipo de nodo. Los parámetros no tienen secretos (las credenciales se referencian por id), así que esa lectura no expone nada sensible. Para quien tiene permiso técnico, convertir, vincular y unir lo sugerido desde el tablero escriben en el documento del flujo con la superficie `board`. Hoy, sin cuentas ni permisos, el tablero retiene el flujo de cada marco (`FlowDocumentRegistry`, con conteo de referencias) y cualquiera puede convertir.
 
 ### Presencia, deshacer y desconexiones
 
 - Cursores, selección y "quién está mirando" van por el canal de *awareness* de Yjs; no se persisten.
 - Deshacer y rehacer son por usuario: cada uno deshace sus propios cambios, no los de otro.
 - Si se corta la conexión unos minutos, se sigue editando y los cambios se fusionan al volver.
+- **Dos historias por flujo y un coordinador (D7).** Cada documento de flujo tiene una historia de deshacer por superficie: la de la vista técnica (`flowEditor`) y la de lo que se hizo desde el tablero (`board`: convertir, vincular, unir lo sugerido). En la vista negocio, `Ctrl+Z` y los botones de la barra pasan por el `UndoCoordinator`, que ordena la historia del tablero y la historia `board` de cada flujo como una sola: deshace lo último, sea un cambio del tablero o una conversión. En la vista técnica, `Ctrl+Z` deshace solo lo hecho en el editor.
+- **Hoy, sin servidor, las pestañas no se sincronizan:** cada pestaña del navegador abre su propia copia de los documentos en IndexedDB y no ve los cambios de la otra hasta recargar. Se resuelve con el rol `collab`.
 
 ### Validación
 

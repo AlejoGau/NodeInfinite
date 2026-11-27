@@ -1,4 +1,5 @@
 import { MessagesSquare, Moon, Sun } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { useTheme } from '../../app/use-theme';
 import { Brand } from '../../components/Brand';
@@ -15,6 +16,12 @@ type TopBarProps = {
   subtitle?: string | undefined;
   assistantOpen: boolean;
   onToggleAssistant: () => void;
+  /** Cambio de vista y selector de proceso (docs/12 §10.1). */
+  navigation?: ReactNode;
+  /** El asistente es de la vista negocio: en la técnica no se muestra su botón. */
+  showAssistantToggle?: boolean;
+  /** Espacio reservado para las acciones de la vista técnica, que se dibujan ahí con un portal. */
+  actionsSlotRef?: ((element: HTMLElement | null) => void) | undefined;
 };
 
 function initials(name: string): string {
@@ -23,7 +30,15 @@ function initials(name: string): string {
   return letters.toLocaleUpperCase('es');
 }
 
-export function TopBar({ businessName, subtitle, assistantOpen, onToggleAssistant }: TopBarProps) {
+export function TopBar({
+  businessName,
+  subtitle,
+  assistantOpen,
+  onToggleAssistant,
+  navigation,
+  showAssistantToggle = true,
+  actionsSlotRef,
+}: TopBarProps) {
   const { theme, toggle } = useTheme();
   const hue = hueFor(businessName);
 
@@ -34,7 +49,10 @@ export function TopBar({ businessName, subtitle, assistantOpen, onToggleAssistan
       <div className="flex min-w-0 items-center gap-2.5">
         <span
           aria-hidden="true"
-          className={cx('grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold', hueClasses[hue].tile)}
+          className={cx(
+            'grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold',
+            hueClasses[hue].tile,
+          )}
         >
           {initials(businessName)}
         </span>
@@ -46,22 +64,31 @@ export function TopBar({ businessName, subtitle, assistantOpen, onToggleAssistan
           {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
         </div>
       </div>
+      {navigation && (
+        <>
+          <span aria-hidden="true" className="mx-1 h-7 w-px bg-border" />
+          <div className="flex min-w-0 items-center gap-3">{navigation}</div>
+        </>
+      )}
       <span className="flex-1" />
+      {actionsSlotRef && <div ref={actionsSlotRef} className="flex items-center" />}
       <IconButton
         label={theme === 'dark' ? t('home.theme.toLight') : t('home.theme.toDark')}
         icon={theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
         onClick={toggle}
       />
-      <Button
-        size="sm"
-        variant={assistantOpen ? 'secondary' : 'primary'}
-        icon={<MessagesSquare aria-hidden="true" size={18} />}
-        aria-expanded={assistantOpen}
-        aria-controls={ASSISTANT_PANEL_ID}
-        onClick={onToggleAssistant}
-      >
-        {t('home.assistant.toggle')}
-      </Button>
+      {showAssistantToggle && (
+        <Button
+          size="sm"
+          variant={assistantOpen ? 'secondary' : 'primary'}
+          icon={<MessagesSquare aria-hidden="true" size={18} />}
+          aria-expanded={assistantOpen}
+          aria-controls={ASSISTANT_PANEL_ID}
+          onClick={onToggleAssistant}
+        >
+          {t('home.assistant.toggle')}
+        </Button>
+      )}
       {/* Filo de color de la marca, apenas visible: da identidad sin competir con el contenido. */}
       <span aria-hidden="true" className="absolute inset-x-0 -bottom-px h-0.5 bg-brand-gradient opacity-80" />
     </header>
