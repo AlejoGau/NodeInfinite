@@ -39,6 +39,7 @@ function setup(board?: () => BoardContext | undefined) {
     getBoardContext: board ?? (() => undefined),
     schedule: timers.schedule,
   });
+  service.start();
   return { store, timers, service };
 }
 
@@ -97,6 +98,39 @@ describe('FlowValidationService', () => {
     service.refresh();
     expect(timers.active()).toHaveLength(0);
     expect(service.getSnapshot().byElementId.get('sticky-1')?.[0]?.code).toBe('FLOW_BINDING_ELEMENT_MISSING');
+  });
+
+  it('crearlo no se suscribe al store: escucha recién con start()', () => {
+    const store = createTestFlowStore();
+    seedFlow(store, { nodes: [node('email', 'core.sendEmail')] });
+    const subscribe = vi.spyOn(store, 'subscribe');
+    const timers = fakeSchedule();
+    const service = new FlowValidationService({
+      store,
+      catalog: fixtureCatalogIndex,
+      getBoardContext: () => undefined,
+      schedule: timers.schedule,
+    });
+    expect(subscribe).not.toHaveBeenCalled();
+    store.setNodeLabel(n('email'), '');
+    expect(timers.active()).toHaveLength(0);
+
+    service.start();
+    service.start();
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    service.dispose();
+  });
+
+  it('start() después de dispose() vuelve a escuchar y revalida (montaje doble de StrictMode)', () => {
+    const { store, timers, service } = setup();
+    service.dispose();
+    store.setNodeLabel(n('email'), '');
+    expect(timers.active()).toHaveLength(0);
+
+    service.start();
+    expect(service.getSnapshot().diagnostics.some((d) => d.code === 'FLOW_NODE_LABEL_EMPTY')).toBe(true);
+    store.setNodeLabel(n('trigger'), '');
+    expect(timers.active()).toHaveLength(1);
   });
 
   it('dispose deja de escuchar al store', () => {

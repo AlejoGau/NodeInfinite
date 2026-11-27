@@ -1,6 +1,6 @@
 # ADR-0005: Vista negocio y vista técnica: dos modelos vinculados
 
-- **Estado:** Propuesta
+- **Estado:** Propuesta. La presentación en dos pantallas fue reemplazada por [ADR-0017](0017-una-pantalla-con-panel-del-paso.md) (una sola pantalla con el panel del paso); los dos modelos unidos por vínculos siguen vigentes.
 - **Fecha:** 2026-11-26
 
 ## Contexto

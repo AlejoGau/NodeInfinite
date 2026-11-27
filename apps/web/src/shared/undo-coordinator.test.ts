@@ -129,21 +129,96 @@ describe('UndoCoordinator', () => {
     expect(coordinator.redo()).toBe(false);
   });
 
-  it('cleared y la liberación quitan las acciones de ese target', () => {
+  it('cleared quita las acciones de ese target', () => {
     const { coordinator, board, flow } = setup();
     board.act();
     flow.act();
     flow.clear();
     expect(coordinator.undo()).toBe(true);
     expect(board.done).toEqual([]);
+    expect(coordinator.getSnapshot().canUndo).toBe(false);
+  });
+
+  it('liberar deja dormido al target: no deshace en él, pero si vuelve con el mismo id conserva sus acciones', () => {
+    const { coordinator, board, flow } = setup();
+    board.act();
+    flow.act();
+    const release = coordinator.register(flow);
+    board.act();
+
+    release();
+    expect(coordinator.getSnapshot().canUndo).toBe(true);
+    coordinator.register(flow);
+    expect(coordinator.undo()).toBe(true);
+    expect(board.done).toEqual([1]);
+    expect(coordinator.undo()).toBe(true);
+    expect(flow.done).toEqual([]);
+    expect(coordinator.undo()).toBe(true);
+    expect(board.done).toEqual([]);
+  });
+
+  it('un target dormido cuya historia se limpia se olvida; uno sin registrar no cuenta', () => {
+    const { coordinator, board, flow } = setup();
+    flow.act();
+    board.act();
+    const release = coordinator.register(flow);
+    release();
+    flow.clear();
+    flow.act();
+
+    coordinator.register(flow);
+    expect(coordinator.undo()).toBe(true);
+    expect(board.done).toEqual([]);
+    // La acción hecha después de limpiar no estaba en ningún tramo vivo del coordinador.
+    expect(coordinator.undo()).toBe(false);
 
     const other = new FakeTarget('other');
-    const release = coordinator.register(other);
+    const releaseOther = coordinator.register(other);
     other.act();
-    release();
-    expect(coordinator.getSnapshot().canUndo).toBe(false);
-    other.act();
-    expect(coordinator.getSnapshot().canUndo).toBe(false);
+    releaseOther();
+    expect(coordinator.undo()).toBe(false);
+    expect(other.done).toEqual([1]);
+  });
+
+  it('undoIfLatest deshace solo si lo último de la historia es de ese target y el paso esperado', () => {
+    const { coordinator, board, flow } = setup();
+    flow.act();
+    board.act();
+    expect(coordinator.undoIfLatest(flow.id, () => true)).toBe(false);
+    expect(flow.done).toEqual([1]);
+
+    expect(coordinator.undo()).toBe(true);
+    expect(coordinator.undoIfLatest(flow.id, () => false)).toBe(false);
+    expect(flow.done).toEqual([1]);
+    expect(coordinator.undoIfLatest(flow.id, () => true)).toBe(true);
+    expect(flow.done).toEqual([]);
+    // Pasó por el coordinador: rehacer la recupera en orden.
+    expect(coordinator.redo()).toBe(true);
+    expect(flow.done).toEqual([1]);
+  });
+
+  it('un paso que se agranda ("updated") no es una acción nueva: no suma un Ctrl+Z de más', () => {
+    const doc = new Y.Doc();
+    const map = doc.getMap('data');
+    const manager = new Y.UndoManager(map, { trackedOrigins: new Set(['me']), captureTimeout: 60_000 });
+    const coordinator = new UndoCoordinator();
+    const board = new FakeTarget('board');
+    coordinator.register(board);
+    coordinator.register(undoManagerTarget({ id: 'doc', manager }));
+
+    doc.transact(() => map.set('a', 1), 'me');
+    manager.stopCapturing();
+    board.act();
+    doc.transact(() => map.set('b', 2), 'me');
+    doc.transact(() => map.set('c', 3), 'me');
+
+    expect(coordinator.undo()).toBe(true);
+    expect([...map.keys()]).toEqual(['a']);
+    expect(coordinator.undo()).toBe(true);
+    expect(board.done).toEqual([]);
+    expect(map.has('a')).toBe(true);
+    expect(coordinator.undo()).toBe(true);
+    expect(map.size).toBe(0);
   });
 
   it('avisa a los suscriptores solo cuando cambia el snapshot', () => {

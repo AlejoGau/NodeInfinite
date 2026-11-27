@@ -35,12 +35,14 @@ export class FlowValidationService {
   private readonly schedule: ScheduleFn;
   private readonly validator: FlowValidator;
   private readonly listeners = new Set<() => void>();
-  private unsubscribeStore: () => void;
+  /** null mientras no escucha al store: antes de start() y después de dispose(). */
+  private unsubscribeStore: (() => void) | null = null;
 
   private result: FlowValidationResult;
+  /** Revisión del store que refleja `result`; null si pudo quedar vieja (después de dispose()). */
+  private validatedRevision: number | null;
   private summaries = new Map<NodeId, NodeIssueSummary>();
   private cancelPending: (() => void) | null = null;
-  private disposed = false;
 
   constructor(options: {
     store: FlowStore;
@@ -54,9 +56,13 @@ export class FlowValidationService {
     this.debounceMs = options.debounceMs ?? VALIDATION_DEBOUNCE_MS;
     this.schedule = options.schedule ?? defaultSchedule;
     this.validator = createFlowValidator({ catalog: options.catalog, mode: 'draft' });
+    this.validatedRevision = this.store.getSnapshot().revision;
     this.result = this.validate();
     this.summaries = summarize(this.result, this.summaries);
-    this.unsubscribeStore = this.store.subscribe(() => this.scheduleValidation());
+  }
+
+  private get listening(): boolean {
+    return this.unsubscribeStore !== null;
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -71,38 +77,41 @@ export class FlowValidationService {
     return this.summaries.get(nodeId) ?? EMPTY_SUMMARY;
   }
 
-  /** Revalida ya, sin esperar: cuando cambia el tablero (los vínculos dependen de él). */
+  /** Revalida ya, sin esperar: cuando cambia el tablero (los vínculos dependen de él). Sin start() no hace nada. */
   refresh(): void {
-    if (this.disposed) return;
+    if (!this.listening) return;
     this.cancelPending?.();
     this.cancelPending = null;
+    this.validatedRevision = this.store.getSnapshot().revision;
     this.result = this.validate();
     this.summaries = summarize(this.result, this.summaries);
     for (const listener of this.listeners) listener();
   }
 
   /**
-   * Vuelve a escuchar el store después de dispose() y revalida. Hace que el ciclo «crear en useState, liberar en la
-   * limpieza de un efecto» sobreviva al montaje doble de StrictMode: el efecto llama a resume() y su limpieza a
-   * dispose(). Sin dispose() previo no hace nada.
+   * Empieza a escuchar el store; el constructor no se suscribe, para que una instancia creada y descartada (el
+   * montaje doble de StrictMode, un render que no se confirma) no quede escuchando para siempre. Se llama desde un
+   * efecto, cuya limpieza llama a dispose(); después de dispose() se puede volver a llamar. Revalida si el store cambió
+   * mientras no escuchaba. Si ya escucha, no hace nada.
    */
-  resume(): void {
-    if (!this.disposed) return;
-    this.disposed = false;
+  start(): void {
+    if (this.listening) return;
     this.unsubscribeStore = this.store.subscribe(() => this.scheduleValidation());
-    this.refresh();
+    if (this.validatedRevision !== this.store.getSnapshot().revision) this.refresh();
   }
 
   dispose(): void {
-    if (this.disposed) return;
-    this.disposed = true;
+    if (this.unsubscribeStore === null) return;
     this.cancelPending?.();
     this.cancelPending = null;
     this.unsubscribeStore();
+    this.unsubscribeStore = null;
+    // El tablero también pudo cambiar mientras no escucha: el próximo start() revalida sí o sí.
+    this.validatedRevision = null;
   }
 
   private scheduleValidation(): void {
-    if (this.disposed) return;
+    if (!this.listening) return;
     this.cancelPending?.();
     this.cancelPending = this.schedule(() => {
       this.cancelPending = null;

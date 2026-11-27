@@ -98,6 +98,14 @@ export type FlowSnapshot = {
  */
 export type FlowIdKind = 'node' | 'edge' | 'binding';
 
+type StackItem = Y.UndoManager['undoStack'][number];
+
+/**
+ * El paso de historia que dejó una acción (latestStep), para el «Deshacer» de su aviso: solo se deshace mientras sigue
+ * siendo el último de su superficie. Opaco para quien lo guarda.
+ */
+export type HistoryStep = { readonly surface: EditSurface; readonly item: StackItem };
+
 type WriteResult<T> = Result<T, FlowWriteError>;
 
 const ORIGIN_BY_SURFACE: Readonly<Record<EditSurface, string>> = {
@@ -105,6 +113,11 @@ const ORIGIN_BY_SURFACE: Readonly<Record<EditSurface, string>> = {
   board: BOARD_ACTION_ORIGIN,
 };
 const CAPTURE_TIMEOUT_MS = 600;
+/**
+ * Y.UndoManager suma una transacción al último paso si `now - lastChange < captureTimeout`. Con este valor la cuenta da
+ * negativa y la suma pasa sin depender del reloj; extendStep lo vuelve a 0 (stopCapturing) al terminar.
+ */
+const MERGE_WITH_LAST_STEP = Number.MAX_SAFE_INTEGER;
 const SETTINGS_FIELDS = ['errorProcessId', 'maxConcurrentExecutions'] as const;
 const elementIdSchema = bindingSchema.shape.elementId;
 const parameterNameSchema = flowNodeSchema.shape.parameters.keyType;
@@ -163,6 +176,8 @@ export class FlowStore {
 
   /** Último campo escrito por setParameter/setNodeLabel: escribir otra vez en el mismo es el mismo paso. */
   private lastFieldKey: string | null = null;
+  /** Superficie cuyos cambios se suman al último paso (extendStep), en vez de abrir uno nuevo. */
+  private extendingSurface: EditSurface | null = null;
   private snapshot: FlowSnapshot;
   private destroyed = false;
 
@@ -508,26 +523,65 @@ export class FlowStore {
     return this.travel(surface, 'redo');
   }
 
+  /** El último paso de la historia de esa superficie: llamarlo justo después de la acción que muestra el aviso. */
+  latestStep(surface: EditSurface): HistoryStep | null {
+    const item = this.managers[surface].undoStack.at(-1);
+    return item === undefined ? null : { surface, item };
+  }
+
+  /** False si después hubo otros cambios en esa superficie, o si el paso ya se deshizo. */
+  isLatestStep(step: HistoryStep | null): boolean {
+    return step !== null && this.managers[step.surface].undoStack.at(-1) === step.item;
+  }
+
+  /** El «Deshacer» de un aviso: deshace el paso solo si sigue siendo el último. Devuelve si lo deshizo. */
+  undoStep(step: HistoryStep | null): boolean {
+    if (step === null || !this.isLatestStep(step)) return false;
+    return this.undo(step.surface);
+  }
+
+  /**
+   * Hace `change` sumándolo al paso `step`, si sigue siendo el último: un solo «Deshacer» (o Ctrl+Z) revierte los dos.
+   * Si no, `change` se hace igual, como un paso aparte. Solo se suman los cambios de la superficie del paso.
+   */
+  extendStep<T>(step: HistoryStep | null, change: () => T): T {
+    if (step === null || !this.isLatestStep(step) || this.extendingSurface !== null) return change();
+    this.extendingSurface = step.surface;
+    try {
+      return change();
+    } finally {
+      this.extendingSurface = null;
+      this.managers[step.surface].stopCapturing();
+    }
+  }
+
   clearHistory(): void {
     this.lastFieldKey = null;
     this.managers.flowEditor.clear();
     this.managers.board.clear();
   }
 
-  /** Adaptador para el UndoCoordinator. id: `flow:<processId>:<surface>`. */
+  /** El id de undoTarget(surface): `flow:<processId>:<surface>`. */
+  undoTargetId(surface: EditSurface): string {
+    return `flow:${this.processId}:${surface}`;
+  }
+
+  /** Adaptador para el UndoCoordinator. id: undoTargetId(surface). */
   undoTarget(surface: EditSurface): UndoTarget {
     return undoManagerTarget({
-      id: `flow:${this.processId}:${surface}`,
+      id: this.undoTargetId(surface),
       manager: this.managers[surface],
       undo: () => this.undo(surface),
       redo: () => this.redo(surface),
     });
   }
 
+  /** Limpia las historias antes de destruirlas: quien las escucha (el UndoCoordinator) sabe que ya no pueden volver. */
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
     for (const cleanup of this.cleanups) cleanup();
+    this.clearHistory();
     this.managers.flowEditor.destroy();
     this.managers.board.destroy();
     this.listeners.clear();
@@ -535,19 +589,24 @@ export class FlowStore {
 
   // ---------- Internos: escritura ----------
 
-  /** Una transacción con el origen de la superficie. Un cambio estructural corta la captura: es su propio paso. */
+  /**
+   * Una transacción con el origen de la superficie. Un cambio estructural corta la captura: es su propio paso. Dentro
+   * de extendStep, en cambio, se suma al último paso.
+   */
   private transact(surface: EditSurface, structural: boolean, change: () => void): void {
-    if (structural) {
-      this.managers[surface].stopCapturing();
-      if (surface === 'flowEditor') this.lastFieldKey = null;
-    }
+    const manager = this.managers[surface];
+    if (surface === 'flowEditor' && structural) this.lastFieldKey = null;
+    if (this.extendingSurface === surface) manager.lastChange = MERGE_WITH_LAST_STEP;
+    else if (structural) manager.stopCapturing();
     this.doc.transact(change, ORIGIN_BY_SURFACE[surface]);
-    if (structural) this.managers[surface].stopCapturing();
+    if (structural) manager.stopCapturing();
   }
 
-  /** Corta la captura solo si cambia el campo respecto del último cambio. */
+  /** Corta la captura solo si cambia el campo respecto del último cambio (o la suma al último paso, en extendStep). */
   private transactField(fieldKey: string, change: () => void): void {
-    if (this.lastFieldKey !== fieldKey) this.managers.flowEditor.stopCapturing();
+    const manager = this.managers.flowEditor;
+    if (this.extendingSurface === 'flowEditor') manager.lastChange = MERGE_WITH_LAST_STEP;
+    else if (this.lastFieldKey !== fieldKey) manager.stopCapturing();
     this.lastFieldKey = fieldKey;
     this.doc.transact(change, FLOW_EDITOR_ORIGIN);
   }
@@ -789,7 +848,10 @@ export class FlowStore {
   }
 }
 
-/** Relee del mapa del documento solo las claves tocadas. Devuelve true si había alguna. */
+/**
+ * Relee del mapa del documento solo las claves tocadas. Devuelve true si había alguna. Una entrada que lanza al leerla
+ * cuenta como inválida y las claves se vacían igual: si quedaran, el snapshot no volvería a cambiar nunca.
+ */
 function readDirty<T>(
   dirty: Set<string>,
   cache: EntryCache<T>,
@@ -798,11 +860,23 @@ function readDirty<T>(
 ): boolean {
   if (dirty.size === 0) return false;
   for (const key of dirty) {
-    if (map.has(key)) cache.set(key, read(map.get(key), key));
+    if (map.has(key)) cache.set(key, readSafely(read, map.get(key), key));
     else cache.delete(key);
   }
   dirty.clear();
   return true;
+}
+
+function readSafely<T>(
+  read: (value: unknown, key: string) => { readonly value: T | null; readonly ignored: number },
+  value: unknown,
+  key: string,
+): { readonly value: T | null; readonly ignored: number } {
+  try {
+    return read(value, key);
+  } catch {
+    return { value: null, ignored: 1 };
+  }
 }
 
 function sortedValues<T>(cache: EntryCache<T>, idOf: (value: T) => string): T[] {

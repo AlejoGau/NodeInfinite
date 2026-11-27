@@ -7,6 +7,7 @@ import { Checkbox } from '../../../components/ui/Checkbox';
 import { Field } from '../../../components/ui/Field';
 import { RadioGroup } from '../../../components/ui/RadioGroup';
 import { useToast } from '../../../components/ui/toast';
+import { undoToastAction } from '../../../components/ui/undo-toast-action';
 import { t } from '../../../i18n/t';
 import type { FlowStore } from '../../flow-document';
 import { CredentialPlaceholder } from './fields/CredentialPlaceholder';
@@ -23,7 +24,11 @@ export type SettingsTabProps = {
   readOnly: boolean;
 };
 
-const DEFAULT_RETRY: NonNullable<NodePolicy['retry']> = { maxAttempts: 3, backoff: 'fixed', initialDelayMs: 1000 };
+const DEFAULT_RETRY: NonNullable<NodePolicy['retry']> = {
+  maxAttempts: 3,
+  backoff: 'fixed',
+  initialDelayMs: 1000,
+};
 const MS_PER_SECOND = 1000;
 
 /** Configuración: reintentos, tiempo máximo, qué hacer si falla, desactivar, posición y credenciales (§10.6). */
@@ -43,7 +48,10 @@ export function SettingsTab({ store, catalog, node, nodeType, idPrefix, readOnly
     setSaveError(undefined);
     const message = prunedMessage(written.value);
     if (message !== null) {
-      showToast(message, { action: { label: t('inspector.undo'), onAction: () => store.undo('flowEditor') } });
+      const step = store.latestStep('flowEditor');
+      showToast(message, {
+        action: undoToastAction(t('inspector.undo'), () => store.undoStep(step), showToast),
+      });
     }
     return true;
   };
@@ -90,7 +98,9 @@ export function SettingsTab({ store, catalog, node, nodeType, idPrefix, readOnly
             readOnly={readOnly}
             onCommit={(seconds) => {
               const { timeoutMs: _timeout, ...rest } = policy;
-              return writePolicy(seconds === undefined ? rest : { ...rest, timeoutMs: seconds * MS_PER_SECOND });
+              return writePolicy(
+                seconds === undefined ? rest : { ...rest, timeoutMs: seconds * MS_PER_SECOND },
+              );
             }}
           />
           <Field id={id('onError')} label={t('inspector.settings.onError')}>
@@ -104,7 +114,13 @@ export function SettingsTab({ store, catalog, node, nodeType, idPrefix, readOnly
                 options={[
                   { value: 'fail', label: t('inspector.settings.onErrorFail'), disabled: readOnly },
                   ...(nodeType.supportsErrorPort
-                    ? [{ value: 'continue', label: t('inspector.settings.onErrorContinue'), disabled: readOnly }]
+                    ? [
+                        {
+                          value: 'continue',
+                          label: t('inspector.settings.onErrorContinue'),
+                          disabled: readOnly,
+                        },
+                      ]
                     : []),
                 ]}
               />
@@ -123,7 +139,9 @@ export function SettingsTab({ store, catalog, node, nodeType, idPrefix, readOnly
         }}
       />
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-semibold text-foreground">{t('inspector.settings.position')}</legend>
+        <legend className="mb-2 text-sm font-semibold text-foreground">
+          {t('inspector.settings.position')}
+        </legend>
         <div className="grid grid-cols-2 gap-3">
           <SettingsNumber
             id={id('x')}
@@ -159,7 +177,11 @@ export function SettingsTab({ store, catalog, node, nodeType, idPrefix, readOnly
         </p>
       )}
       {nodeType.credentials.map((credential) => (
-        <CredentialPlaceholder key={credential.name} id={id(`credential-${credential.name}`)} credential={credential} />
+        <CredentialPlaceholder
+          key={credential.name}
+          id={id(`credential-${credential.name}`)}
+          credential={credential}
+        />
       ))}
     </div>
   );

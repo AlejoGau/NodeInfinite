@@ -27,6 +27,7 @@ import {
   StepStatusStore,
   useBoardConversion,
   type BoardHistory,
+  type ConversionHistory,
 } from '../board/conversion';
 import { findFreeOrigin } from '../board/model/geometry';
 import { layoutProcessDraft, type ProcessLayout } from '../board/model/process-layout';
@@ -140,6 +141,11 @@ function Workspace({ profile, registry, onStarterTemplateEvent }: WorkspaceProps
   const history = useMemo<BoardHistory>(
     () => ({ ...undoState, undo: () => void undo.undo(), redo: () => void undo.redo() }),
     [undoState, undo],
+  );
+
+  const conversionHistory = useMemo<ConversionHistory>(
+    () => ({ surface: 'board', coordinator: undo }),
+    [undo],
   );
 
   const [steps] = useState(
@@ -433,7 +439,7 @@ function Workspace({ profile, registry, onStarterTemplateEvent }: WorkspaceProps
           processId={conversionProcess}
           board={board}
           catalog={catalog}
-          surface="board"
+          history={conversionHistory}
           onClose={conversion.close}
           onShowInTechnicalView={(processId, nodeId) => goToFlow(processId, nodeId)}
         />

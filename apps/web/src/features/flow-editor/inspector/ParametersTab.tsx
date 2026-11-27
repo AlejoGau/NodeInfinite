@@ -14,6 +14,7 @@ import type { FlowValidationResult, ScopeNode } from '@nodeinfinite/flow-rules';
 import { useMemo, useState } from 'react';
 
 import { useToast } from '../../../components/ui/toast';
+import { undoToastAction } from '../../../components/ui/undo-toast-action';
 import { t } from '../../../i18n/t';
 import { applyDiagnosticFix, type FlowStore } from '../../flow-document';
 import { FieldRenderer, ParameterFormProvider, type ParameterFormApi } from './fields/FieldRenderer';
@@ -99,7 +100,10 @@ export function ParametersTab({
     if (written.ok) {
       const message = prunedMessage(written.value);
       if (message !== null) {
-        showToast(message, { action: { label: t('inspector.undo'), onAction: () => store.undo('flowEditor') } });
+        const step = store.latestStep('flowEditor');
+        showToast(message, {
+          action: undoToastAction(t('inspector.undo'), () => store.undoStep(step), showToast),
+        });
       }
     }
     return written;

@@ -16,6 +16,7 @@ export {
   type FlowIdKind,
   type FlowSnapshot,
   type FlowWriteError,
+  type HistoryStep,
   type NewNode,
 } from './flow-store';
 export {

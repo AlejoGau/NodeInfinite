@@ -39,8 +39,22 @@ export function readMeta(meta: Y.Map<unknown>): FlowMeta | null {
 const nodeFieldsSchema = flowNodeSchema.omit({ parameters: true });
 const parametersSchema = flowNodeSchema.shape.parameters;
 
-/** `value` tiene que ser un Y.Map con id === key. Un parámetro que no es JSON se descarta solo y se cuenta. */
+/**
+ * `value` tiene que ser un Y.Map con id === key. Un parámetro que no es JSON (o anida más de MAX_JSON_DEPTH niveles) se
+ * descarta solo y se cuenta. Si algo inesperado lanza al leerlo, el nodo entero cuenta como inválido.
+ */
 export function readNode(
+  key: string,
+  value: unknown,
+): { readonly node: FlowNode; readonly ignoredParameters: number } | null {
+  try {
+    return readNodeUnsafe(key, value);
+  } catch {
+    return null;
+  }
+}
+
+function readNodeUnsafe(
   key: string,
   value: unknown,
 ): { readonly node: FlowNode; readonly ignoredParameters: number } | null {
@@ -71,12 +85,22 @@ function readParameters(parametersMap: Y.Map<unknown>): {
   const accepted: [string, JsonValue][] = [];
   let ignored = 0;
   parametersMap.forEach((raw, name) => {
-    const value = parametersSchema.valueType.safeParse(raw);
-    if (parametersSchema.keyType.safeParse(name).success && value.success) accepted.push([name, value.data]);
-    else ignored += 1;
+    const value = readParameterValue(name, raw);
+    if (value === undefined) ignored += 1;
+    else accepted.push([name, value]);
   });
   // fromEntries crea propiedades propias: un parámetro llamado "__proto__" no cambia el prototipo.
   return { parameters: Object.fromEntries(accepted), ignored };
+}
+
+function readParameterValue(name: string, raw: unknown): JsonValue | undefined {
+  try {
+    if (!parametersSchema.keyType.safeParse(name).success) return undefined;
+    const value = parametersSchema.valueType.safeParse(raw);
+    return value.success ? value.data : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function readEdge(key: string, value: unknown): FlowEdge | null {

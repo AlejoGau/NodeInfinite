@@ -15,10 +15,11 @@ import { createPortal } from 'react-dom';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/toast';
+import { undoToastAction } from '../../components/ui/undo-toast-action';
 import { t } from '../../i18n/t';
 import { isEditableTarget, prefersReducedMotion } from '../../shared/dom';
 import { usePresence } from '../../shared/use-presence';
-import { ConvertElementDialog, useBoardConversion } from '../board/conversion';
+import { ConvertElementDialog, useBoardConversion, type ConversionHistory } from '../board/conversion';
 import type { BoardStore } from '../board/model/board-store';
 import { useBoardSnapshot } from '../board/use-board';
 import {
@@ -60,6 +61,8 @@ export type TechnicalViewProps = {
 };
 
 const INSPECTOR_EXIT_MS = 200;
+/** Desde Pendientes, la conversión queda en la historia del editor técnico. */
+const FLOW_EDITOR_CONVERSION: ConversionHistory = { surface: 'flowEditor' };
 const CAMERA_MS = 400;
 
 /** El aviso de que no hay disco se muestra una vez por sesión, no cada vez que se abre un proceso. */
@@ -177,7 +180,8 @@ function TechnicalEditor({
   const canvasRef = useRef<HTMLDivElement>(null);
   const conversion = useBoardConversion();
 
-  // La validación vive lo que vive la vista. resume() hace que sobreviva al montaje doble de StrictMode.
+  // La validación vive lo que vive la vista: escucha desde el efecto (start) hasta su limpieza (dispose), así una
+  // instancia descartada por el montaje doble de StrictMode nunca queda suscrita.
   const [service] = useState(
     () =>
       new FlowValidationService({
@@ -187,7 +191,7 @@ function TechnicalEditor({
       }),
   );
   useEffect(() => {
-    service.resume();
+    service.start();
     const unsubscribe = boardStore.subscribe(() => service.refresh());
     return () => {
       unsubscribe();
@@ -372,11 +376,12 @@ function TechnicalEditor({
       return;
     }
     const { nodeId } = added.value;
+    const step = store.latestStep('flowEditor');
     setPalette(null);
     focusNodes([nodeId]);
     setInspectorOpen(true);
     showToast(t('flowEditor.toast.nodeAdded', { label: result.nodeType.display.name }), {
-      action: { label: t('flowEditor.toast.undo'), onAction: () => store.undo('flowEditor') },
+      action: undoToastAction(t('flowEditor.toast.undo'), () => store.undoStep(step), showToast),
     });
   };
 
@@ -420,9 +425,10 @@ function TechnicalEditor({
     }
     if (readOnly) return;
     if (applyDiagnosticFix(store, fix, 'flowEditor')) {
+      const step = store.latestStep('flowEditor');
       showToast(t('workspace.toast.fixApplied'), {
         tone: 'success',
-        action: { label: t('flowEditor.toast.undo'), onAction: () => store.undo('flowEditor') },
+        action: undoToastAction(t('flowEditor.toast.undo'), () => store.undoStep(step), showToast),
       });
     } else {
       showToast(t('workspace.toast.fixFailed'), { tone: 'warning' });
@@ -540,7 +546,7 @@ function TechnicalEditor({
           processId={processId}
           board={board}
           catalog={catalog}
-          surface="flowEditor"
+          history={FLOW_EDITOR_CONVERSION}
           onClose={conversion.close}
           onShowInTechnicalView={(_, nodeId) => showConverted(nodeId)}
         />

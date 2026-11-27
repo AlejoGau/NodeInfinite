@@ -2,6 +2,7 @@
 export {
   ConvertElementDialog,
   suggestionReason,
+  type ConversionHistory,
   type ConvertElementDialogProps,
 } from './ConvertElementDialog';
 export { convertElementToNode, firstLineOf } from './convert-element';

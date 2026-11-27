@@ -206,6 +206,37 @@ describe('deleteWithUndo', () => {
     expect(store.getNode(n('wait'))).toBeDefined();
   });
 
+  it('el borrado es un solo paso: un Ctrl+Z lo revierte entero', () => {
+    const store = seeded();
+    deleteWithUndo(store, { nodeIds: [n('wait')], edgeIds: [e('e-a')] }, vi.fn());
+    expect(store.undo()).toBe(true);
+    expect(store.getSnapshot().definition.edges).toHaveLength(2);
+    expect(store.getNode(n('wait'))).toBeDefined();
+    expect(store.undo()).toBe(false);
+  });
+
+  it('si después hubo otro cambio, «Deshacer» no deshace ese cambio ni pasos anteriores, y lo avisa', () => {
+    const store = seeded();
+    const showToast = vi.fn();
+    deleteWithUndo(store, { nodeIds: [n('cond')], edgeIds: [] }, showToast);
+    const undo = (showToast.mock.calls[0]?.[1] as ToastAction).action;
+    store.setNodeLabel(n('wait'), 'Esperar un rato');
+
+    undo.onAction();
+    expect(store.getNode(n('wait'))?.label).toBe('Esperar un rato');
+    expect(store.getNode(n('cond'))).toBeUndefined();
+    expect(showToast).toHaveBeenLastCalledWith('Ya hiciste otros cambios: usá Ctrl+Z para deshacer.', {
+      tone: 'warning',
+    });
+
+    // Ctrl+Z dos veces: el aviso ya no deshace nada (su paso está deshecho).
+    store.undo();
+    store.undo();
+    expect(store.getNode(n('cond'))).toBeDefined();
+    undo.onAction();
+    expect(store.getNode(n('cond'))).toBeDefined();
+  });
+
   it('sin nada para borrar no avisa', () => {
     const store = seeded();
     const showToast = vi.fn();

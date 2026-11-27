@@ -9,7 +9,7 @@ const AUTO_DISMISS_MS = 5000;
 const EXIT_MS = 160;
 
 export type ToastTone = 'info' | 'success' | 'warning';
-type ToastAction = { label: string; onAction: () => void };
+export type ToastAction = { label: string; onAction: () => void };
 /** `secondaryAction` va después de `action`: por ejemplo «Ver en vista técnica» y «Deshacer». */
 export type ToastOptions = { action?: ToastAction; secondaryAction?: ToastAction; tone?: ToastTone };
 type Toast = {

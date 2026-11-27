@@ -89,7 +89,7 @@ function BoardHarness({ world, select }: { world: World; select: string }) {
           processId={PROCESS}
           board={board}
           catalog={catalog}
-          surface="board"
+          history={{ surface: 'board', coordinator: undo }}
           onClose={conversion.close}
           onShowInTechnicalView={() => {}}
         />

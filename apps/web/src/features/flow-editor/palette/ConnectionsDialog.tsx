@@ -16,6 +16,7 @@ import { SearchableList } from '../../../components/ui/SearchableList';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { Tabs } from '../../../components/ui/Tabs';
 import { useToast } from '../../../components/ui/toast';
+import { undoToastAction } from '../../../components/ui/undo-toast-action';
 import { t } from '../../../i18n/t';
 import { useFlowSnapshot, type FlowSnapshot, type FlowStore } from '../../flow-document';
 import { normalizeSearchText } from '../../node-catalog';
@@ -100,8 +101,9 @@ export function ConnectionsDialog({
 
   const removeEdge = (edgeId: EdgeId) => {
     if (store.removeEdges([edgeId]) === 0) return;
+    const step = store.latestStep('flowEditor');
     showToast(t('flowEditor.toast.disconnected'), {
-      action: { label: t('flowEditor.toast.undo'), onAction: () => store.undo('flowEditor') },
+      action: undoToastAction(t('flowEditor.toast.undo'), () => store.undoStep(step), showToast),
     });
   };
 
@@ -117,8 +119,9 @@ export function ConnectionsDialog({
       showToast(describeCommandFailure(result.error), { tone: 'warning' });
       return;
     }
+    const step = store.latestStep('flowEditor');
     showToast(t('flowEditor.toast.connected', { source: node.label, target: candidate.node.label }), {
-      action: { label: t('flowEditor.toast.undo'), onAction: () => store.undo('flowEditor') },
+      action: undoToastAction(t('flowEditor.toast.undo'), () => store.undoStep(step), showToast),
     });
   };
 

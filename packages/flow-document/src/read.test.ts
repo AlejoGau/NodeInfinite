@@ -1,4 +1,13 @@
-import type { BindingId, EdgeId, FlowEdge, FlowNode, NodeId, ProcessId } from '@nodeinfinite/contracts';
+import {
+  MAX_JSON_DEPTH,
+  type BindingId,
+  type EdgeId,
+  type FlowEdge,
+  type FlowNode,
+  type JsonValue,
+  type NodeId,
+  type ProcessId,
+} from '@nodeinfinite/contracts';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
@@ -173,7 +182,29 @@ describe('readFlowDocument', () => {
   });
 });
 
+/** `depth` listas una dentro de otra, con un número en el fondo. */
+function nestedLists(depth: number): JsonValue {
+  let value: JsonValue = 1;
+  for (let level = 0; level < depth; level += 1) value = [value];
+  return value;
+}
+
 describe('readNode', () => {
+  it('descarta y cuenta, sin lanzar, un parámetro anidado de más', () => {
+    const doc = new Y.Doc();
+    const nodeMap = rawNodeMap(doc, 'n1', validFields, {
+      ok: nestedLists(MAX_JSON_DEPTH),
+      deep: nestedLists(MAX_JSON_DEPTH + 1),
+      veryDeep: nestedLists(5_000),
+    });
+
+    const read = readNode('n1', nodeMap);
+    expect(read?.ignoredParameters).toBe(2);
+    expect(Object.keys(read?.node.parameters ?? {})).toEqual(['ok']);
+    expect(() => readFlowDocument(doc)).not.toThrow();
+    expect(readFlowDocument(doc).ignoredEntries).toBe(2);
+  });
+
   it('lee un nodo con todos sus campos', () => {
     const doc = new Y.Doc();
     const nodeMap = rawNodeMap(

@@ -16,14 +16,16 @@ import { Dialog } from '../../../components/ui/Dialog';
 import { RadioGroup } from '../../../components/ui/RadioGroup';
 import { Tabs } from '../../../components/ui/Tabs';
 import { useToast } from '../../../components/ui/toast';
+import { undoToastAction } from '../../../components/ui/undo-toast-action';
 import { t } from '../../../i18n/t';
+import type { UndoCoordinator } from '../../../shared/undo-coordinator';
 import {
   elementLabel,
   useFlowDocument,
   useFlowSnapshot,
-  type EditSurface,
   type FlowSnapshot,
   type FlowStore,
+  type HistoryStep,
 } from '../../flow-document';
 import { connectPorts } from '../../flow-editor/model/canvas-commands';
 import { NodeTypeList } from '../../flow-editor/palette/NodeTypeList';
@@ -35,20 +37,28 @@ import {
 import type { BoardSnapshot } from '../model/board-store';
 import { convertElementToNode, firstLineOf } from './convert-element';
 
+/**
+ * En qué historia queda la conversión: 'board' desde la vista negocio, donde el «Deshacer» de los avisos pasa por el
+ * UndoCoordinator (como Ctrl+Z); 'flowEditor' desde Pendientes de la vista técnica.
+ */
+export type ConversionHistory =
+  { readonly surface: 'board'; readonly coordinator: UndoCoordinator } | { readonly surface: 'flowEditor' };
+
 export type ConvertElementDialogProps = {
   elementId: string;
   processId: ProcessId;
   board: BoardSnapshot;
   catalog: CatalogIndex | null;
-  /** 'board' desde la vista negocio; 'flowEditor' desde Pendientes de la vista técnica. */
-  surface: EditSurface;
+  history: ConversionHistory;
   onClose: () => void;
   onShowInTechnicalView: (processId: ProcessId, nodeId: NodeId) => void;
 };
 
 type DialogTab = 'new' | 'existing';
 type Stage =
-  { readonly kind: 'choose' } | { readonly kind: 'edges'; readonly edges: readonly SuggestedEdge[] };
+  | { readonly kind: 'choose' }
+  /** `step`: el paso de la conversión; las uniones elegidas se suman a él. */
+  | { readonly kind: 'edges'; readonly edges: readonly SuggestedEdge[]; readonly step: HistoryStep | null };
 
 const listFormat = new Intl.ListFormat('es', { type: 'conjunction' });
 
@@ -151,10 +161,11 @@ function ConversionContent({
   store,
   catalog,
   processId,
-  surface,
+  history,
   onClose,
   onShowInTechnicalView,
 }: ContentProps) {
+  const { surface } = history;
   const showToast = useToast();
   const snapshot = useFlowSnapshot(store);
   const [tab, setTab] = useState<DialogTab>('new');
@@ -190,6 +201,17 @@ function ConversionContent({
 
   const unboundNodes = snapshot.definition.nodes.filter((node) => !snapshot.bindingByNodeId.has(node.id));
 
+  /** El «Deshacer» del aviso: solo si el paso sigue siendo el último (de toda la vista negocio, con 'board'). */
+  const undoStepAction = (step: HistoryStep | null) =>
+    undoToastAction(
+      t('conversion.toast.undo'),
+      () =>
+        history.surface === 'board'
+          ? history.coordinator.undoIfLatest(store.undoTargetId('board'), () => store.isLatestStep(step))
+          : store.undoStep(step),
+      showToast,
+    );
+
   const convert = (nodeType: CatalogNodeType) => {
     const result = convertElementToNode({ store, element, nodeType, surface });
     if (!result.ok) {
@@ -197,13 +219,14 @@ function ConversionContent({
       return;
     }
     const { nodeId } = result.value;
+    const step = store.latestStep(surface);
     showToast(t('conversion.toast.converted', { label: label || nodeType.display.name }), {
       tone: 'success',
       action: {
         label: t('conversion.toast.showInTechnicalView'),
         onAction: () => onShowInTechnicalView(processId, nodeId),
       },
-      secondaryAction: { label: t('conversion.toast.undo'), onAction: () => store.undo(surface) },
+      secondaryAction: undoStepAction(step),
     });
     const edges = suggestEdgesFromConnectors({
       elementId: element.id,
@@ -212,7 +235,7 @@ function ConversionContent({
       catalog,
     });
     if (edges.length === 0) onClose();
-    else setStage({ kind: 'edges', edges });
+    else setStage({ kind: 'edges', edges, step });
   };
 
   const bind = (nodeId: NodeId) => {
@@ -221,13 +244,14 @@ function ConversionContent({
       showToast(t('conversion.dialog.failed'), { tone: 'warning' });
       return;
     }
+    const step = store.latestStep(surface);
     showToast(t('conversion.toast.bound', { label: label || elementLabel(element) }), {
       tone: 'success',
       action: {
         label: t('conversion.toast.showInTechnicalView'),
         onAction: () => onShowInTechnicalView(processId, nodeId),
       },
-      secondaryAction: { label: t('conversion.toast.undo'), onAction: () => store.undo(surface) },
+      secondaryAction: undoStepAction(step),
     });
     onClose();
   };
@@ -239,10 +263,13 @@ function ConversionContent({
         elementId={element.id}
         board={board}
         onConnect={(chosen) => {
-          let connected = 0;
-          for (const edge of chosen) {
-            if (connectPorts(store, catalog, edge.source, edge.target, surface).ok) connected += 1;
-          }
+          // Se suman al paso de la conversión: el «Deshacer» de su aviso (y Ctrl+Z) quita todo junto.
+          const connected = store.extendStep(
+            stage.step,
+            () =>
+              chosen.filter((edge) => connectPorts(store, catalog, edge.source, edge.target, surface).ok)
+                .length,
+          );
           if (connected > 0) showToast(t('conversion.toast.edgesConnected'), { tone: 'success' });
           onClose();
         }}

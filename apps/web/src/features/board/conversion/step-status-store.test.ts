@@ -176,6 +176,39 @@ describe('StepStatusStore', () => {
     expect(contentElement(boardStore, 'suelta').text).toBe('Comprar tinturas');
   });
 
+  it('borrar el marco y deshacerlo no hace olvidar la conversión: el siguiente Ctrl+Z la quita a ella', async () => {
+    const { boardStore, registry, undo, steps } = setup();
+    undo.register(boardStore.undoTarget());
+    boardStore.addElements([frame('turnos', 'Turnos y reservas')]);
+    steps.connect();
+    await flush();
+
+    boardStore.addElements([sticky('x', 'Le confirmo el horario', 'turnos')]);
+    const store = registry.get(PROCESS).store;
+    convertElementToNode({
+      store,
+      element: contentElement(boardStore, 'x'),
+      nodeType: nodeType('core.sendEmail'),
+    });
+    boardStore.remove({ elementIds: ['turnos'] });
+    expect(boardStore.getElement('x')).toBeUndefined();
+
+    // Vuelven el marco y la nota; el flujo sigue con su nodo y su vínculo.
+    expect(undo.undo()).toBe(true);
+    expect(boardStore.getElement('x')).toBeDefined();
+    expect(registry.get(PROCESS).store).toBe(store);
+    expect(store.getSnapshot().definition.nodes).toHaveLength(1);
+
+    // Lo anterior al borrado fue la conversión, no la creación de la nota.
+    expect(undo.undo()).toBe(true);
+    expect(boardStore.getElement('x')).toBeDefined();
+    expect(store.getSnapshot().definition.nodes).toHaveLength(0);
+    expect(store.getSnapshot().definition.bindings).toHaveLength(0);
+
+    expect(undo.undo()).toBe(true);
+    expect(boardStore.getElement('x')).toBeUndefined();
+  });
+
   it('el pedido de automatización abierto se recuerda en la API y avisa', () => {
     const { boardStore, steps } = setup();
     seedTurnos(boardStore);

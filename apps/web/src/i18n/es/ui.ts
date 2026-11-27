@@ -1,6 +1,7 @@
 /** Textos de las primitivas de interfaz y de la carga de flujos (docs/12 §9.7). */
 export const uiMessages = {
   'ui.dialog.close': 'Cerrar',
+  'ui.toast.undoStale': 'Ya hiciste otros cambios: usá Ctrl+Z para deshacer.',
   'ui.field.required': '(obligatorio)',
   'ui.flow.loading': 'Cargando el flujo…',
   'ui.flow.unnamedProcess': 'Proceso sin nombre',

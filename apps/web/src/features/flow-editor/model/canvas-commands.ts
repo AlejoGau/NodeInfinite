@@ -19,6 +19,7 @@ import {
 } from '@nodeinfinite/flow-rules';
 
 import type { ShowToast } from '../../../components/ui/toast';
+import { undoToastAction } from '../../../components/ui/undo-toast-action';
 import { t, type MessageParams } from '../../../i18n/t';
 import type { MessageKey } from '../../../i18n/es';
 import { newId } from '../../../shared/ids';
@@ -136,7 +137,7 @@ function sourceForPlacement(
 
 /**
  * Borra con aviso "Deshacer" (useToast) y devuelve lo que borró. Las conexiones de los nodos borrados se van con ellos;
- * las demás conexiones elegidas se borran aparte, y "Deshacer" revierte los dos pasos. Con `bindingLabels`, borrar el
+ * las demás conexiones elegidas se suman al mismo paso, y "Deshacer" lo revierte entero (si sigue siendo el último). Con `bindingLabels`, borrar el
  * único nodo de un paso del tablero avisa que ese paso volvió a ser documentación (docs/12 §10.13).
  */
 export function deleteWithUndo(
@@ -151,14 +152,16 @@ export function deleteWithUndo(
 
   const removed = store.removeNodes(selection.nodeIds);
   const remainingEdges = selection.edgeIds.filter((id) => store.getSnapshot().edgesById.has(id));
-  const extraEdges = store.removeEdges(remainingEdges);
-  const steps = (removed.removedNodes > 0 ? 1 : 0) + (extraEdges > 0 ? 1 : 0);
+  // Las conexiones sueltas se suman al paso de los nodos: un solo «Deshacer» (o Ctrl+Z) revierte el borrado entero.
+  const nodesStep = removed.removedNodes > 0 ? store.latestStep('flowEditor') : null;
+  const extraEdges = store.extendStep(nodesStep, () => store.removeEdges(remainingEdges));
   const result = {
     removedNodes: removed.removedNodes,
     removedEdges: removed.removedEdges + extraEdges,
     unboundElementIds: removed.unboundElementIds,
   };
-  if (steps === 0) return result;
+  if (result.removedNodes === 0 && extraEdges === 0) return result;
+  const step = store.latestStep('flowEditor');
 
   const unboundLabel =
     result.removedNodes === 1 && firstId !== undefined && removed.unboundElementIds.length > 0
@@ -175,12 +178,7 @@ export function deleteWithUndo(
             ? t('flowEditor.toast.deletedEdge')
             : t('flowEditor.toast.deletedEdges', { count: result.removedEdges });
   showToast(message, {
-    action: {
-      label: t('flowEditor.toast.undo'),
-      onAction: () => {
-        for (let step = 0; step < steps; step += 1) store.undo('flowEditor');
-      },
-    },
+    action: undoToastAction(t('flowEditor.toast.undo'), () => store.undoStep(step), showToast),
   });
   return result;
 }

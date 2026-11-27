@@ -7,6 +7,7 @@ import { Button } from '../../../components/ui/Button';
 import { Field } from '../../../components/ui/Field';
 import { Select } from '../../../components/ui/Select';
 import { useToast } from '../../../components/ui/toast';
+import { undoToastAction } from '../../../components/ui/undo-toast-action';
 import { t } from '../../../i18n/t';
 import type { FlowSnapshot, FlowStore } from '../../flow-document';
 import { connectSuggested } from './inspector-commands';
@@ -76,8 +77,9 @@ export function BindingSection({
 
   const unbind = (elementId: string) => {
     if (readOnly || !store.unbindElement(elementId, 'flowEditor')) return;
+    const step = store.latestStep('flowEditor');
     showToast(t('inspector.binding.unboundToast', { label: stepLabel(elementId) }), {
-      action: { label: t('inspector.undo'), onAction: () => store.undo('flowEditor') },
+      action: undoToastAction(t('inspector.undo'), () => store.undoStep(step), showToast),
     });
   };
 
@@ -90,8 +92,9 @@ export function BindingSection({
     }
     setBindError(undefined);
     setStepId('');
+    const step = store.latestStep('flowEditor');
     showToast(t('inspector.binding.boundToast', { label: stepLabel(selectedStep) }), {
-      action: { label: t('inspector.undo'), onAction: () => store.undo('flowEditor') },
+      action: undoToastAction(t('inspector.undo'), () => store.undoStep(step), showToast),
     });
   };
 
@@ -99,11 +102,14 @@ export function BindingSection({
     if (readOnly) return;
     const connected = connectSuggested(store, catalog, edge);
     if (connected.ok) {
+      const step = store.latestStep('flowEditor');
       showToast(t('inspector.suggested.connected'), {
-        action: { label: t('inspector.undo'), onAction: () => store.undo('flowEditor') },
+        action: undoToastAction(t('inspector.undo'), () => store.undoStep(step), showToast),
       });
     } else {
-      showToast(t('inspector.suggested.failed', { reason: rejectionReason(connected.error) }), { tone: 'warning' });
+      showToast(t('inspector.suggested.failed', { reason: rejectionReason(connected.error) }), {
+        tone: 'warning',
+      });
     }
   };
 
@@ -153,7 +159,12 @@ export function BindingSection({
                     )}
                   </Field>
                 </div>
-                <Button variant="secondary" size="md" aria-disabled={selectedStep === '' || undefined} onClick={bind}>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  aria-disabled={selectedStep === '' || undefined}
+                  onClick={bind}
+                >
                   {t('inspector.binding.bind')}
                 </Button>
               </div>

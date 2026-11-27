@@ -17,6 +17,7 @@ import {
   type FlowPersistenceFactory,
 } from '../../flow-document';
 import { seedFlow, sequentialFlowIds } from '../../flow-document/testing';
+import { UndoCoordinator } from '../../../shared/undo-coordinator';
 import { NodeCatalogProvider } from '../../node-catalog';
 import { BoardStore } from '../model/board-store';
 import { ConvertElementDialog } from './ConvertElementDialog';
@@ -53,6 +54,9 @@ function setup(options: { persistence?: FlowPersistenceFactory; seed?: boolean }
       bindings: [{ id: bindingIdSchema.parse('b-agenda'), elementId: 'agenda', nodeIds: [n('start')] }],
     });
   }
+  const undo = new UndoCoordinator();
+  undo.register(boardStore.undoTarget());
+  undo.register(store.undoTarget('board'));
   const onClose = vi.fn();
   render(
     <ToastProvider>
@@ -63,7 +67,7 @@ function setup(options: { persistence?: FlowPersistenceFactory; seed?: boolean }
             processId={PROCESS}
             board={boardStore.getSnapshot()}
             catalog={fixtureCatalogIndex}
-            surface="board"
+            history={{ surface: 'board', coordinator: undo }}
             onClose={onClose}
             onShowInTechnicalView={() => {}}
           />
@@ -71,7 +75,7 @@ function setup(options: { persistence?: FlowPersistenceFactory; seed?: boolean }
       </NodeCatalogProvider>
     </ToastProvider>,
   );
-  return { store, onClose };
+  return { store, boardStore, undo, onClose };
 }
 
 async function openDialog() {
@@ -124,6 +128,47 @@ describe('ConvertElementDialog', () => {
     expect(edge?.source).toEqual({ nodeId: 'start', port: 'main' });
     expect(store.getSnapshot().history.board.canUndo).toBe(true);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('el «Deshacer» del aviso quita la conversión entera, con las uniones elegidas, y pasa por el coordinador', async () => {
+    const user = userEvent.setup();
+    const { store, undo } = setup();
+    const dialog = await openDialog();
+
+    await user.click(within(dialog).getAllByRole('option', { name: /Enviar email/ })[0]!);
+    await user.click(
+      await within(dialog).findByRole('checkbox', {
+        name: 'De «Reviso la agenda» a «Le mando un recordatorio»',
+      }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Unir las elegidas' }));
+    expect(store.getSnapshot().definition.edges).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: 'Deshacer' }));
+    const snapshot = store.getSnapshot();
+    expect(snapshot.definition.nodes.map((node) => node.id)).toEqual(['free', 'start']);
+    expect(snapshot.definition.edges).toEqual([]);
+    expect(snapshot.bindingByElementId.has('recordatorio')).toBe(false);
+    // Pasó por el coordinador: Ctrl+Y la vuelve a hacer entera.
+    expect(undo.redo()).toBe(true);
+    expect(store.getSnapshot().definition.edges).toHaveLength(1);
+    expect(store.getSnapshot().bindingByElementId.has('recordatorio')).toBe(true);
+  });
+
+  it('si después hubo otro cambio en el tablero, el «Deshacer» del aviso no deshace nada y lo avisa', async () => {
+    const user = userEvent.setup();
+    const { store, boardStore, onClose } = setup();
+    const dialog = await openDialog();
+
+    await user.click(within(dialog).getAllByRole('option', { name: /Enviar email/ })[0]!);
+    await user.click(await within(dialog).findByRole('button', { name: 'Ahora no' }));
+    expect(onClose).toHaveBeenCalled();
+    boardStore.setElementText('agenda', 'Reviso la agenda del día');
+
+    await user.click(screen.getByRole('button', { name: 'Deshacer' }));
+    expect(store.getSnapshot().bindingByElementId.has('recordatorio')).toBe(true);
+    expect(boardStore.getElement('agenda')).toMatchObject({ text: 'Reviso la agenda del día' });
+    expect(await screen.findByText('Ya hiciste otros cambios: usá Ctrl+Z para deshacer.')).toBeTruthy();
   });
 
   it('«Usar pasos que ya existen» vincula el elemento con un paso automatizado suelto', async () => {

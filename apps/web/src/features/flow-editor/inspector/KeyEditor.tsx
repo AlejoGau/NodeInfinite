@@ -6,6 +6,7 @@ import { Button } from '../../../components/ui/Button';
 import { Field } from '../../../components/ui/Field';
 import { TextInput } from '../../../components/ui/TextInput';
 import { useToast } from '../../../components/ui/toast';
+import { undoToastAction } from '../../../components/ui/undo-toast-action';
 import { t } from '../../../i18n/t';
 import type { FlowSnapshot, FlowStore } from '../../flow-document';
 import { previewKeyRename, renameKey } from './inspector-commands';
@@ -19,7 +20,9 @@ export type KeyEditorProps = {
 };
 
 function referencesText(count: number): string {
-  return count === 1 ? t('inspector.count.referenceOne', { count }) : t('inspector.count.referenceOther', { count });
+  return count === 1
+    ? t('inspector.count.referenceOne', { count })
+    : t('inspector.count.referenceOther', { count });
 }
 
 function nodesText(count: number): string {
@@ -65,7 +68,9 @@ export function KeyEditor({ store, snapshot, node, idPrefix, readOnly }: KeyEdit
   const plan = previewKeyRename(snapshot.definition, node.id, draft);
   const unchanged = draft === node.key;
   const ownerLabel =
-    !plan.ok && plan.error.code === 'KEY_TAKEN' ? (snapshot.nodesById.get(plan.error.nodeId)?.label ?? '') : '';
+    !plan.ok && plan.error.code === 'KEY_TAKEN'
+      ? (snapshot.nodesById.get(plan.error.nodeId)?.label ?? '')
+      : '';
   const error = unchanged
     ? undefined
     : !plan.ok && plan.error.code === 'KEY_INVALID'
@@ -73,7 +78,9 @@ export function KeyEditor({ store, snapshot, node, idPrefix, readOnly }: KeyEdit
       : !plan.ok && plan.error.code === 'KEY_TAKEN'
         ? t('inspector.key.taken', { node: ownerLabel })
         : undefined;
-  const otherKeys = new Set(snapshot.definition.nodes.filter((other) => other.id !== node.id).map((other) => other.key));
+  const otherKeys = new Set(
+    snapshot.definition.nodes.filter((other) => other.id !== node.id).map((other) => other.key),
+  );
   const derived = deriveNodeKey(node.label, otherKeys, node.type);
   const preview =
     plan.ok && !unchanged
@@ -107,8 +114,9 @@ export function KeyEditor({ store, snapshot, node, idPrefix, readOnly }: KeyEdit
       replacedReferences > 0
         ? t('inspector.key.changed', { references: referencesText(replacedReferences) })
         : t('inspector.key.changedNone');
+    const step = store.latestStep('flowEditor');
     showToast(message + skipped, {
-      action: { label: t('inspector.undo'), onAction: () => store.undo('flowEditor') },
+      action: undoToastAction(t('inspector.undo'), () => store.undoStep(step), showToast),
     });
     close();
   };

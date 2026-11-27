@@ -70,6 +70,7 @@ describe('presupuesto de validación', () => {
       getBoardContext: () => undefined,
       schedule: () => () => {},
     });
+    service.start();
     expect(service.getSnapshot().diagnostics.length).toBeGreaterThanOrEqual(0);
 
     store.setNodeLabel(nodeIdSchema.parse('n250'), 'Enviar otra cosa');

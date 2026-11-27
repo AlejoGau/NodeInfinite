@@ -1,4 +1,4 @@
-import type { FlowDefinition, FlowNode } from '@nodeinfinite/contracts';
+import type { FlowDefinition, FlowNode, JsonValue } from '@nodeinfinite/contracts';
 import type * as Expressions from '@nodeinfinite/expressions';
 import { analyzeTemplate } from '@nodeinfinite/expressions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -130,6 +130,19 @@ describe('validateFlow', () => {
     ];
     // otro y suelto están en la misma posición: desempata el id.
     expect(nodeOrder).toEqual(['otro', 'suelto', 'confirmar_turno', 'avisar_sin_lugar', 'usa']);
+  });
+
+  it('no lanza con parámetros anidados de más (JSON.stringify agota la pila)', () => {
+    let deep: JsonValue = 'x'.repeat(64_000);
+    for (let level = 0; level < 20_000; level += 1) deep = [deep];
+    const base = appointmentFlow();
+    const definition = { ...base, nodes: [...base.nodes, makeNode('hondo', wait, { parameters: { deep } })] };
+
+    const tooLarge = validateFlow(definition, options).diagnostics.find(
+      (diagnostic) => diagnostic.code === 'FLOW_NODE_PARAMETERS_TOO_LARGE',
+    );
+    // {"deep": + 20 000 pares de corchetes + el texto entre comillas + }
+    expect(tooLarge?.params).toEqual({ size: 8 + 40_000 + 64_002 + 1, max: 64_000 });
   });
 
   it('emptyFlowDefinition no tiene más problema que la falta de disparador', () => {

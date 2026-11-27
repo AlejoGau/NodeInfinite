@@ -1,6 +1,7 @@
 import {
   FLOW_SCHEMA_VERSION,
   MAX_BINDING_NODES,
+  MAX_JSON_DEPTH,
   MAX_FLOW_NODES,
   MAX_NODE_PARAMETERS_JSON_LENGTH,
   bindingIdSchema,
@@ -35,6 +36,13 @@ function newNode(key: string, overrides: Partial<NewNode> = {}): NewNode {
 
 function seededNode(nodeId: string, key: string, overrides: Partial<FlowNode> = {}): FlowNode {
   return { ...newNode(key), id: id(nodeId), ...overrides };
+}
+
+/** `depth` listas una dentro de otra, con un número en el fondo. */
+function nestedLists(depth: number): JsonValue {
+  let value: JsonValue = 1;
+  for (let level = 0; level < depth; level += 1) value = [value];
+  return value;
 }
 
 function added(store: FlowStore, key: string, overrides?: Partial<NewNode>): NodeId {
@@ -353,6 +361,80 @@ describe('FlowStore · historias de deshacer', () => {
     expect(events).toEqual(['added', 'cleared']);
   });
 
+  it('undoStep deshace el paso de una acción solo mientras sigue siendo el último', () => {
+    const store = createTestFlowStore();
+    const nodeId = added(store, 'a');
+    const step = store.latestStep('flowEditor');
+    expect(step).not.toBeNull();
+    expect(store.latestStep('board')).toBeNull();
+
+    // Agregar el nodo y después cambiarle el nombre: el «Deshacer» del alta no revierte el nombre.
+    store.setNodeLabel(nodeId, 'Otro nombre');
+    expect(store.isLatestStep(step)).toBe(false);
+    expect(store.undoStep(step)).toBe(false);
+    expect(store.getNode(nodeId)?.label).toBe('Otro nombre');
+
+    // Con Ctrl+Z vuelve a ser el último: ahí sí.
+    expect(store.undo()).toBe(true);
+    expect(store.undoStep(step)).toBe(true);
+    expect(store.getSnapshot().definition.nodes).toEqual([]);
+    expect(store.undoStep(null)).toBe(false);
+  });
+
+  it('después de un Ctrl+Z, el «Deshacer» de una acción ya deshecha no deshace la anterior', () => {
+    const store = createTestFlowStore();
+    added(store, 'a');
+    added(store, 'b');
+    const stepB = store.latestStep('flowEditor');
+
+    expect(store.undo()).toBe(true);
+    expect(store.undoStep(stepB)).toBe(false);
+    expect(store.getSnapshot().definition.nodes.map((node) => node.key)).toEqual(['a']);
+  });
+
+  it('extendStep suma cambios posteriores al mismo paso: un solo undo revierte todo', () => {
+    const store = createTestFlowStore();
+    const a = added(store, 'a');
+    const converted = store.convertElement({ elementId: 'el-1', node: newNode('b') }, 'board');
+    if (!converted.ok) throw new Error('convertElement');
+    const step = store.latestStep('board');
+
+    const connected = store.extendStep(step, () =>
+      store.connect({ nodeId: a, port: 'main' }, { nodeId: converted.value.nodeId, port: 'main' }, 'board'),
+    );
+    expect(connected.ok).toBe(true);
+    expect(store.isLatestStep(step)).toBe(true);
+
+    expect(store.undoStep(step)).toBe(true);
+    const snapshot = store.getSnapshot();
+    expect(snapshot.definition.nodes.map((node) => node.key)).toEqual(['a']);
+    expect(snapshot.definition.edges).toEqual([]);
+    expect(snapshot.definition.bindings).toEqual([]);
+    expect(snapshot.history.board.canUndo).toBe(false);
+
+    // Lo que viene después del paso extendido es un paso aparte.
+    expect(store.redo('board')).toBe(true);
+    store.unbindElement('el-1', 'board');
+    expect(store.undo('board')).toBe(true);
+    expect(store.getSnapshot().definition.bindings).toHaveLength(1);
+    expect(store.getSnapshot().definition.edges).toHaveLength(1);
+  });
+
+  it('extendStep con un paso que ya no es el último hace el cambio como un paso aparte', () => {
+    const store = createTestFlowStore();
+    const a = added(store, 'a');
+    const step = store.latestStep('flowEditor');
+    const b = added(store, 'b');
+
+    const connected = store.extendStep(step, () =>
+      store.connect({ nodeId: a, port: 'main' }, { nodeId: b, port: 'main' }),
+    );
+    expect(connected.ok).toBe(true);
+    expect(store.undo()).toBe(true);
+    expect(store.getSnapshot().definition.edges).toEqual([]);
+    expect(store.getSnapshot().definition.nodes).toHaveLength(2);
+  });
+
   it('initialize escribe meta si falta y limpia las historias', () => {
     const store = createTestFlowStore({ processId: 'p-1' });
     added(store, 'a');
@@ -420,6 +502,24 @@ describe('FlowStore · snapshot', () => {
     expect(snapshot.definition.bindings).toEqual([]);
     expect(snapshot.definition.settings).toEqual({});
     expect(snapshot.ignoredEntries).toBe(4);
+  });
+
+  it('un parámetro anidado de más, escrito desde afuera, se descarta y el snapshot sigue al día', () => {
+    const store = createTestFlowStore();
+    const nodeId = added(store, 'a');
+    const nodeMap = getFlowRoots(store.doc).nodes.get(nodeId);
+    const parametersMap = nodeMap instanceof Y.Map ? nodeMap.get('parameters') : undefined;
+    if (!(parametersMap instanceof Y.Map)) throw new Error('el nodo no tiene mapa de parámetros');
+    const deep = nestedLists(5_000);
+
+    expect(() => store.doc.transact(() => parametersMap.set('deep', deep))).not.toThrow();
+    expect(store.getNode(nodeId)?.parameters).toEqual({});
+    expect(store.getSnapshot().ignoredEntries).toBe(1);
+
+    store.setNodeLabel(nodeId, 'Otro nombre');
+    expect(store.getNode(nodeId)?.label).toBe('Otro nombre');
+    expect(store.setParameter(nodeId, 'deep', deep)).toEqual({ ok: false, error: { code: 'INVALID_NODE' } });
+    expect(store.setParameter(nodeId, 'ok', nestedLists(MAX_JSON_DEPTH)).ok).toBe(true);
   });
 
   it('un bindingByNodeId repetido queda con el elementId menor', () => {

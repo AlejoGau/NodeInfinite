@@ -15,6 +15,7 @@ import {
   type FlowDiagnosticCode,
   type FlowEdge,
   type FlowNode,
+  type JsonValue,
   type NodeId,
   type ParameterPath,
   type ParameterSchema,
@@ -407,7 +408,7 @@ class FlowValidationRun {
       if (node.parentId !== undefined && !this.isContainer(node.parentId, node.id)) {
         this.add('FLOW_NODE_PARENT_INVALID', target);
       }
-      const size = JSON.stringify(node.parameters).length;
+      const size = jsonTextLength(node.parameters);
       if (size > MAX_NODE_PARAMETERS_JSON_LENGTH) {
         this.add('FLOW_NODE_PARAMETERS_TOO_LARGE', target, { size, max: MAX_NODE_PARAMETERS_JSON_LENGTH });
       }
@@ -828,4 +829,36 @@ export function validateFlowForPublish(
   const result = validateFlow(definition, { ...options, mode: 'publish' });
   if (result.errorCount === 0) return ok(definition);
   return err(result.diagnostics.filter((diagnostic) => diagnostic.severity === 'error'));
+}
+
+/**
+ * Largo de `JSON.stringify(value)`. JSON.stringify lanza con un valor muy anidado (agota la pila); en ese caso se
+ * cuenta igual, recorriendo con una pila propia.
+ */
+function jsonTextLength(value: JsonValue | Readonly<Record<string, JsonValue>>): number {
+  try {
+    return JSON.stringify(value).length;
+  } catch {
+    return iterativeJsonTextLength(value);
+  }
+}
+
+function iterativeJsonTextLength(value: JsonValue | Readonly<Record<string, JsonValue>>): number {
+  let length = 0;
+  const pending: (JsonValue | Readonly<Record<string, JsonValue>>)[] = [value];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    if (typeof next !== 'object' || next === null) {
+      length += JSON.stringify(next).length;
+      continue;
+    }
+    const children: (JsonValue | Readonly<Record<string, JsonValue>>)[] = Array.isArray(next)
+      ? next
+      : Object.values(next);
+    const keys = Array.isArray(next) ? [] : Object.keys(next);
+    // Corchetes o llaves, una coma entre hijos y, en un objeto, cada clave entre comillas con sus dos puntos.
+    length += 2 + Math.max(children.length - 1, 0);
+    for (const key of keys) length += JSON.stringify(key).length + 1;
+    for (const child of children) pending.push(child);
+  }
+  return length;
 }

@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
   MAX_EXPRESSION_TEMPLATE_LENGTH,
+  MAX_JSON_DEPTH,
   expressionValueSchema,
   getJsonAtPath,
   isExpressionValue,
+  isWithinJsonDepth,
   jsonValueSchema,
   setJsonAtPath,
   type JsonValue,
@@ -39,6 +41,33 @@ describe('jsonValueSchema', () => {
     ['un valor no JSON dentro de una lista', [1, undefined]],
   ])('rechaza %s', (_label, value) => {
     expect(jsonValueSchema.safeParse(value).success).toBe(false);
+  });
+});
+
+/** `depth` listas una dentro de otra, con un número en el fondo. */
+function nestedLists(depth: number): JsonValue {
+  let value: JsonValue = 1;
+  for (let level = 0; level < depth; level += 1) value = [value];
+  return value;
+}
+
+describe('profundidad de un valor JSON', () => {
+  it('mide listas y objetos; un primitivo no cuenta', () => {
+    expect(isWithinJsonDepth('texto', 0)).toBe(true);
+    expect(isWithinJsonDepth([], 0)).toBe(false);
+    expect(isWithinJsonDepth({ a: [{ b: 1 }] }, 3)).toBe(true);
+    expect(isWithinJsonDepth({ a: [{ b: 1 }] }, 2)).toBe(false);
+  });
+
+  it(`acepta hasta ${MAX_JSON_DEPTH} niveles y rechaza uno más`, () => {
+    expect(jsonValueSchema.safeParse(nestedLists(MAX_JSON_DEPTH)).success).toBe(true);
+    expect(jsonValueSchema.safeParse(nestedLists(MAX_JSON_DEPTH + 1)).success).toBe(false);
+  });
+
+  it('un valor de miles de niveles falla sin lanzar', () => {
+    const deep = nestedLists(10_000);
+    expect(isWithinJsonDepth(deep)).toBe(false);
+    expect(jsonValueSchema.safeParse(deep).success).toBe(false);
   });
 });
 

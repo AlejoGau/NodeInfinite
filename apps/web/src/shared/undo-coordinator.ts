@@ -12,13 +12,19 @@ export type UndoCoordinatorSnapshot = { readonly canUndo: boolean; readonly canR
  * - Lleva una pila de ids de target por acción. Las acciones seguidas de un mismo target forman un tramo con un
  *   contador, así dos acciones seguidas del tablero son dos pasos de deshacer.
  * - 'added' suma al tramo del tope (o apila uno nuevo si el tope es de otro target) y vacía la pila de rehacer.
+ *   'updated' (la última acción del target se agrandó) solo vacía la de rehacer: sigue siendo un paso.
  * - undo: desapila hasta un target que puede deshacer, lo deshace y lo apila en rehacer. Si un target ya no puede
  *   deshacer (lo deshizo su propio aviso, por ejemplo), sus tramos se saltean.
- * - 'cleared' y la liberación del registro quitan los tramos de ese target.
+ * - 'cleared' quita los tramos de ese target: esa historia ya no puede volver.
+ * - Liberar el registro no los quita: el target queda dormido (no se deshace en él, y undo saltea sus tramos) pero se
+ *   lo sigue escuchando. Si el mismo id se vuelve a registrar (el marco borrado volvió con un Ctrl+Z), sus tramos
+ *   siguen en su lugar; si su historia se limpia (o se destruye, que la limpia), se olvidan.
  */
 export class UndoCoordinator {
   private readonly targets = new Map<string, UndoTarget>();
   private readonly releases = new Map<string, () => void>();
+  /** Targets liberados cuya historia todavía puede volver: id → dejar de escucharlo. */
+  private readonly dormant = new Map<string, () => void>();
   private undoRuns: Run[] = [];
   private redoRuns: Run[] = [];
   private readonly listeners = new Set<() => void>();
@@ -26,21 +32,30 @@ export class UndoCoordinator {
 
   register(target: UndoTarget): () => void {
     this.releases.get(target.id)?.();
+    this.wake(target.id);
     this.targets.set(target.id, target);
     const unsubscribe = target.onStackEvent((event) => {
-      if (event === 'added') this.onAdded(target.id);
-      else this.forget(target.id);
+      if (event === 'added') {
+        this.onAdded(target.id);
+      } else if (event === 'updated') {
+        this.redoRuns = [];
+      } else {
+        this.forget(target.id);
+        if (this.dormant.get(target.id) === unsubscribe) this.wake(target.id);
+      }
       this.refresh();
     });
     let released = false;
     const release = () => {
       if (released) return;
       released = true;
-      unsubscribe();
-      if (this.releases.get(target.id) !== release) return;
+      if (this.releases.get(target.id) !== release) {
+        unsubscribe();
+        return;
+      }
       this.releases.delete(target.id);
       this.targets.delete(target.id);
-      this.forget(target.id);
+      this.dormant.set(target.id, unsubscribe);
       this.refresh();
     };
     this.releases.set(target.id, release);
@@ -53,6 +68,15 @@ export class UndoCoordinator {
     const done = this.step(this.undoRuns, this.redoRuns, (target) => target.canUndo() && target.undo());
     this.refresh();
     return done;
+  }
+
+  /**
+   * El «Deshacer» de un aviso: deshace solo si lo último de la historia es de `targetId` y `isLatest` confirma que el
+   * paso del target es el del aviso. Si no, no hace nada y devuelve false. Pasa por la pila: rehacer lo recupera.
+   */
+  undoIfLatest(targetId: string, isLatest: () => boolean): boolean {
+    if (this.latestUndoableTargetId() !== targetId || !isLatest()) return false;
+    return this.undo();
   }
 
   redo(): boolean {
@@ -70,9 +94,26 @@ export class UndoCoordinator {
 
   // ---------- Internos ----------
 
+  /** El target que deshace el próximo undo(): el del tramo más alto que todavía puede deshacer. */
+  private latestUndoableTargetId(): string | undefined {
+    for (let index = this.undoRuns.length - 1; index >= 0; index -= 1) {
+      const run = this.undoRuns[index];
+      if (run && this.targets.get(run.targetId)?.canUndo() === true) return run.targetId;
+    }
+    return undefined;
+  }
+
   private onAdded(targetId: string): void {
     pushRun(this.undoRuns, targetId);
     this.redoRuns = [];
+  }
+
+  /** Deja de escuchar al target dormido de ese id, si hay; sus tramos quedan. */
+  private wake(targetId: string): void {
+    const unsubscribe = this.dormant.get(targetId);
+    if (!unsubscribe) return;
+    this.dormant.delete(targetId);
+    unsubscribe();
   }
 
   private forget(targetId: string): void {

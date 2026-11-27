@@ -4,10 +4,37 @@ export type JsonPrimitive = string | number | boolean | null;
 export type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
 type JsonObject = { [key: string]: JsonValue };
 
+/**
+ * Niveles de listas y objetos anidados que admite un valor JSON. Zod y JSON.stringify recorren con recursión: un valor
+ * mucho más profundo agota la pila y lanza en vez de fallar. Un valor más profundo que esto se rechaza como inválido.
+ */
+export const MAX_JSON_DEPTH = 64;
+
+/**
+ * True si `value` no anida más de `maxDepth` listas u objetos (un primitivo tiene profundidad 0; `[]`, 1). Iterativo:
+ * no usa la pila de llamadas, así que no lanza por profundo que sea el valor.
+ */
+export function isWithinJsonDepth(value: unknown, maxDepth: number = MAX_JSON_DEPTH): boolean {
+  const pending: { readonly value: unknown; readonly depth: number }[] = [{ value, depth: 0 }];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    if (typeof next.value !== 'object' || next.value === null) continue;
+    const depth = next.depth + 1;
+    if (depth > maxDepth) return false;
+    const children: readonly unknown[] = Array.isArray(next.value) ? next.value : Object.values(next.value);
+    for (const child of children) pending.push({ value: child, depth });
+  }
+  return true;
+}
+
 export const jsonPrimitiveSchema = z.union([z.string(), z.number().finite(), z.boolean(), z.null()]);
-export const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
-  z.union([jsonPrimitiveSchema, z.array(jsonValueSchema), z.record(z.string(), jsonValueSchema)]),
+const jsonTreeSchema: z.ZodType<JsonValue> = z.lazy(() =>
+  z.union([jsonPrimitiveSchema, z.array(jsonTreeSchema), z.record(z.string(), jsonTreeSchema)]),
 );
+/** La profundidad se mide antes de entrar a la parte recursiva: un valor demasiado profundo falla sin lanzar. */
+export const jsonValueSchema: z.ZodType<JsonValue> = z
+  .unknown()
+  .refine((value) => isWithinJsonDepth(value), { abort: true })
+  .pipe(jsonTreeSchema);
 
 export const MAX_EXPRESSION_TEMPLATE_LENGTH = 10_000;
 
