@@ -1,1 +1,1419 @@
-{"formatVersion":1,"hash":"0000000000000000","nodeTypes":[]}
+{
+  "formatVersion": 1,
+  "hash": "655e682ad06a4b28",
+  "nodeTypes": [
+    {
+      "type": "core.manualTrigger",
+      "version": 1,
+      "category": "trigger",
+      "display": {
+        "name": "Disparador manual",
+        "description": "Empieza el proceso cuando alguien lo inicia a mano, por ejemplo para probarlo.",
+        "icon": "hand",
+        "keywords": [
+          "manual",
+          "a mano",
+          "botón",
+          "probar",
+          "iniciar",
+          "empezar",
+          "lanzar"
+        ],
+        "businessSummary": "Empieza cuando alguien lo inicia a mano"
+      },
+      "credentials": [],
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      },
+      "inputs": {
+        "kind": "static",
+        "ports": []
+      },
+      "outputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "main"
+          }
+        ]
+      },
+      "output": {
+        "kind": "static",
+        "schema": {
+          "title": "Datos de inicio",
+          "description": "Lo que se mandó al iniciarlo."
+        }
+      },
+      "sideEffects": "none",
+      "container": false,
+      "supportsErrorPort": false
+    },
+    {
+      "type": "core.schedule",
+      "version": 1,
+      "category": "trigger",
+      "display": {
+        "name": "Horario",
+        "description": "Empieza el proceso solo: todos los días, de lunes a viernes, una vez por semana o una vez por mes.",
+        "icon": "calendar-clock",
+        "keywords": [
+          "horario",
+          "todos los días",
+          "cada",
+          "semana",
+          "mes",
+          "hora",
+          "programar",
+          "diario",
+          "mañana"
+        ],
+        "businessSummary": "Empieza solo, a las {{ parameters.time }}"
+      },
+      "credentials": [],
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "frequency": {
+            "title": "Frecuencia",
+            "x-ui": {
+              "enumLabels": {
+                "daily": "Todos los días",
+                "weekdays": "De lunes a viernes",
+                "weekly": "Una vez por semana",
+                "monthly": "Una vez por mes"
+              }
+            },
+            "type": "string",
+            "default": "daily",
+            "enum": [
+              "daily",
+              "weekdays",
+              "weekly",
+              "monthly"
+            ]
+          },
+          "time": {
+            "title": "Hora",
+            "x-ui": {
+              "placeholder": "09:00"
+            },
+            "type": "string",
+            "default": "09:00",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "weekday": {
+            "title": "Día de la semana",
+            "x-ui": {
+              "enumLabels": {
+                "sunday": "Domingo",
+                "monday": "Lunes",
+                "tuesday": "Martes",
+                "wednesday": "Miércoles",
+                "thursday": "Jueves",
+                "friday": "Viernes",
+                "saturday": "Sábado"
+              },
+              "showWhen": {
+                "field": "frequency",
+                "in": [
+                  "weekly"
+                ]
+              },
+              "requiredWhenShown": true
+            },
+            "type": "string",
+            "enum": [
+              "sunday",
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday"
+            ]
+          },
+          "dayOfMonth": {
+            "title": "Día del mes",
+            "description": "Del 1 al 28, para que exista en todos los meses.",
+            "x-ui": {
+              "showWhen": {
+                "field": "frequency",
+                "in": [
+                  "monthly"
+                ]
+              },
+              "requiredWhenShown": true
+            },
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 28
+          }
+        }
+      },
+      "inputs": {
+        "kind": "static",
+        "ports": []
+      },
+      "outputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "main"
+          }
+        ]
+      },
+      "output": {
+        "kind": "static",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "scheduledAt": {
+              "title": "Fecha programada",
+              "type": "string",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "scheduledAt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "sideEffects": "none",
+      "container": false,
+      "supportsErrorPort": false
+    },
+    {
+      "type": "core.webhook",
+      "version": 1,
+      "category": "trigger",
+      "display": {
+        "name": "Webhook",
+        "description": "Empieza el proceso cuando otro sistema avisa algo a una dirección propia del proceso.",
+        "icon": "webhook",
+        "keywords": [
+          "webhook",
+          "recibir",
+          "llega",
+          "entra",
+          "evento",
+          "sistema",
+          "api",
+          "notificación",
+          "aviso",
+          "pedido"
+        ],
+        "businessSummary": "Empieza cuando otro sistema avisa algo"
+      },
+      "credentials": [],
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "title": "Método",
+            "type": "string",
+            "default": "POST",
+            "enum": [
+              "POST",
+              "GET",
+              "PUT"
+            ]
+          }
+        }
+      },
+      "inputs": {
+        "kind": "static",
+        "ports": []
+      },
+      "outputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "main"
+          }
+        ]
+      },
+      "output": {
+        "kind": "static",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "body": {
+              "title": "Cuerpo"
+            },
+            "query": {
+              "title": "Parámetros de la dirección",
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "type": "string"
+              }
+            },
+            "headers": {
+              "title": "Encabezados",
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "body",
+            "query",
+            "headers"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "sideEffects": "none",
+      "container": false,
+      "supportsErrorPort": false
+    },
+    {
+      "type": "core.httpRequest",
+      "version": 1,
+      "category": "action",
+      "display": {
+        "name": "Pedido HTTP",
+        "description": "Consulta o envía datos a otro sistema por su dirección web (API).",
+        "icon": "globe",
+        "keywords": [
+          "http",
+          "api",
+          "sistema",
+          "consultar",
+          "llamar",
+          "integrar",
+          "servicio",
+          "web",
+          "registrar",
+          "planilla"
+        ],
+        "businessSummary": "Se comunica con otro sistema"
+      },
+      "credentials": [],
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "title": "Método",
+            "type": "string",
+            "default": "GET",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ]
+          },
+          "url": {
+            "title": "Dirección (URL)",
+            "x-expression": true,
+            "x-ui": {
+              "placeholder": "https://"
+            },
+            "type": "string",
+            "format": "uri"
+          },
+          "headers": {
+            "title": "Encabezados",
+            "x-ui": {
+              "itemTitle": "Encabezado",
+              "addLabel": "Agregar encabezado",
+              "advanced": true
+            },
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "title": "Nombre",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "value": {
+                  "title": "Valor",
+                  "x-expression": true,
+                  "type": "string",
+                  "maxLength": 4000
+                }
+              },
+              "required": [
+                "name",
+                "value"
+              ]
+            },
+            "maxItems": 30,
+            "default": []
+          },
+          "query": {
+            "title": "Parámetros de la dirección",
+            "x-ui": {
+              "itemTitle": "Parámetro",
+              "addLabel": "Agregar parámetro",
+              "advanced": true
+            },
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "title": "Nombre",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "value": {
+                  "title": "Valor",
+                  "x-expression": true,
+                  "type": "string",
+                  "maxLength": 4000
+                }
+              },
+              "required": [
+                "name",
+                "value"
+              ]
+            },
+            "maxItems": 30,
+            "default": []
+          },
+          "body": {
+            "title": "Cuerpo",
+            "x-expression": true,
+            "x-ui": {
+              "widget": "code",
+              "showWhen": {
+                "field": "method",
+                "in": [
+                  "POST",
+                  "PUT",
+                  "PATCH"
+                ]
+              }
+            },
+            "type": "string",
+            "maxLength": 50000
+          },
+          "responseFormat": {
+            "title": "Formato de la respuesta",
+            "x-ui": {
+              "enumLabels": {
+                "json": "JSON",
+                "text": "Texto"
+              },
+              "advanced": true
+            },
+            "type": "string",
+            "default": "json",
+            "enum": [
+              "json",
+              "text"
+            ]
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "inputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "main",
+            "label": "Entrada"
+          }
+        ]
+      },
+      "outputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "main"
+          }
+        ]
+      },
+      "output": {
+        "kind": "static",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "title": "Estado",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "headers": {
+              "title": "Encabezados",
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "type": "string"
+              }
+            },
+            "body": {
+              "title": "Cuerpo"
+            }
+          },
+          "required": [
+            "status",
+            "headers",
+            "body"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "sideEffects": "non-idempotent",
+      "defaultPolicy": {
+        "retry": {
+          "maxAttempts": 3,
+          "backoff": "exponential",
+          "initialDelayMs": 2000
+        },
+        "timeoutMs": 30000,
+        "onError": "fail"
+      },
+      "container": false,
+      "supportsErrorPort": true
+    },
+    {
+      "type": "core.sendEmail",
+      "version": 1,
+      "category": "action",
+      "display": {
+        "name": "Enviar email",
+        "description": "Manda un email: un aviso, una confirmación o un recordatorio.",
+        "icon": "mail",
+        "keywords": [
+          "email",
+          "mail",
+          "correo",
+          "mandar",
+          "enviar",
+          "avisar",
+          "notificar",
+          "mensaje",
+          "confirmar",
+          "recordatorio"
+        ],
+        "businessSummary": "Envía un email a {{ parameters.to }}"
+      },
+      "credentials": [
+        {
+          "name": "smtp",
+          "type": "smtp",
+          "required": true
+        }
+      ],
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "title": "Para",
+            "x-expression": true,
+            "x-ui": {
+              "placeholder": "nombre@empresa.com"
+            },
+            "type": "string",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "format": "email"
+          },
+          "subject": {
+            "title": "Asunto",
+            "x-expression": true,
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "body": {
+            "title": "Mensaje",
+            "x-expression": true,
+            "x-ui": {
+              "widget": "textarea"
+            },
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50000
+          }
+        },
+        "required": [
+          "to",
+          "subject",
+          "body"
+        ]
+      },
+      "inputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "main",
+            "label": "Entrada"
+          }
+        ]
+      },
+      "outputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "main"
+          }
+        ]
+      },
+      "output": {
+        "kind": "static",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "messageId": {
+              "title": "Identificador del mensaje",
+              "type": "string"
+            }
+          },
+          "required": [
+            "messageId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "sideEffects": "non-idempotent",
+      "defaultPolicy": {
+        "retry": {
+          "maxAttempts": 3,
+          "backoff": "exponential",
+          "initialDelayMs": 2000
+        },
+        "timeoutMs": 30000,
+        "onError": "fail"
+      },
+      "container": false,
+      "supportsErrorPort": true
+    },
+    {
+      "type": "core.condition",
+      "version": 1,
+      "category": "logic",
+      "display": {
+        "name": "Condición",
+        "description": "Revisa una o varias reglas y sigue por «Sí» o por «No».",
+        "icon": "git-branch",
+        "keywords": [
+          "si",
+          "condición",
+          "decidir",
+          "decisión",
+          "hay",
+          "verificar",
+          "revisar",
+          "controlar",
+          "comprobar"
+        ],
+        "businessSummary": "Decide si se cumple la condición"
+      },
+      "credentials": [],
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "combine": {
+            "title": "Cómo se combinan las reglas",
+            "x-ui": {
+              "enumLabels": {
+                "all": "Se cumplen todas",
+                "any": "Se cumple alguna"
+              }
+            },
+            "type": "string",
+            "default": "all",
+            "enum": [
+              "all",
+              "any"
+            ]
+          },
+          "rules": {
+            "title": "Reglas",
+            "x-ui": {
+              "itemTitle": "Regla",
+              "addLabel": "Agregar regla"
+            },
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "left": {
+                  "title": "Valor",
+                  "x-expression": true
+                },
+                "operator": {
+                  "title": "Operador",
+                  "x-ui": {
+                    "enumLabels": {
+                      "equals": "Es igual a",
+                      "notEquals": "No es igual a",
+                      "greaterThan": "Es mayor que",
+                      "greaterOrEqual": "Es mayor o igual que",
+                      "lessThan": "Es menor que",
+                      "lessOrEqual": "Es menor o igual que",
+                      "contains": "Contiene",
+                      "notContains": "No contiene",
+                      "isEmpty": "Está vacío",
+                      "isNotEmpty": "No está vacío",
+                      "isTrue": "Es verdadero",
+                      "isFalse": "Es falso"
+                    }
+                  },
+                  "type": "string",
+                  "default": "equals",
+                  "enum": [
+                    "equals",
+                    "notEquals",
+                    "greaterThan",
+                    "greaterOrEqual",
+                    "lessThan",
+                    "lessOrEqual",
+                    "contains",
+                    "notContains",
+                    "isEmpty",
+                    "isNotEmpty",
+                    "isTrue",
+                    "isFalse"
+                  ]
+                },
+                "right": {
+                  "title": "Comparar con",
+                  "x-expression": true,
+                  "x-ui": {
+                    "showWhen": {
+                      "field": "operator",
+                      "notIn": [
+                        "isEmpty",
+                        "isNotEmpty",
+                        "isTrue",
+                        "isFalse"
+                      ]
+                    },
+                    "requiredWhenShown": true
+                  }
+                }
+              },
+              "required": [
+                "left"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "rules"
+        ]
+      },
+      "inputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "main",
+            "label": "Entrada"
+          }
+        ]
+      },
+      "outputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "true",
+            "label": "Sí"
+          },
+          {
+            "name": "false",
+            "label": "No"
+          }
+        ]
+      },
+      "output": {
+        "kind": "static",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "title": "Resultado",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "sideEffects": "none",
+      "container": false,
+      "supportsErrorPort": true
+    },
+    {
+      "type": "core.merge",
+      "version": 1,
+      "category": "logic",
+      "display": {
+        "name": "Unir",
+        "description": "Junta varias ramas del proceso en una: espera a todas o sigue con la primera que llega.",
+        "icon": "merge",
+        "keywords": [
+          "unir",
+          "juntar",
+          "combinar",
+          "cuando terminen",
+          "ambos"
+        ],
+        "businessSummary": "Junta las ramas del proceso"
+      },
+      "credentials": [],
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "title": "Cuándo sigue",
+            "x-ui": {
+              "enumLabels": {
+                "waitAll": "Esperar a todas las ramas",
+                "first": "Seguir con la primera que llegue"
+              }
+            },
+            "type": "string",
+            "default": "waitAll",
+            "enum": [
+              "waitAll",
+              "first"
+            ]
+          }
+        }
+      },
+      "inputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "main",
+            "label": "Entrada"
+          }
+        ]
+      },
+      "outputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "main"
+          }
+        ]
+      },
+      "output": {
+        "kind": "static",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "branches": {
+              "title": "Ramas",
+              "description": "La salida de cada rama, por la clave del paso de origen.",
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "branches"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "sideEffects": "none",
+      "container": false,
+      "supportsErrorPort": true
+    },
+    {
+      "type": "core.switch",
+      "version": 1,
+      "category": "logic",
+      "display": {
+        "name": "Switch",
+        "description": "Compara un valor con varios casos y sigue por el primero que coincide.",
+        "icon": "split",
+        "keywords": [
+          "según",
+          "casos",
+          "opciones",
+          "tipo",
+          "elegir",
+          "clasificar",
+          "derivar"
+        ],
+        "businessSummary": "Elige un camino según {{ parameters.value }}"
+      },
+      "credentials": [],
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "title": "Valor a comparar",
+            "x-expression": true
+          },
+          "cases": {
+            "title": "Casos",
+            "x-ui": {
+              "itemTitle": "Caso",
+              "addLabel": "Agregar caso"
+            },
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "title": "Identificador",
+                  "x-ui": {
+                    "widget": "hidden",
+                    "autoId": true
+                  },
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "label": {
+                  "title": "Nombre de la salida",
+                  "type": "string",
+                  "default": "",
+                  "maxLength": 60
+                },
+                "equals": {
+                  "title": "Es igual a",
+                  "x-expression": true
+                }
+              },
+              "required": [
+                "id",
+                "equals"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "value",
+          "cases"
+        ]
+      },
+      "inputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "main",
+            "label": "Entrada"
+          }
+        ]
+      },
+      "outputs": {
+        "kind": "fromParameter",
+        "parameter": "cases",
+        "nameField": "id",
+        "labelField": "label",
+        "fallbackLabel": "Caso {n}",
+        "prefix": "case:",
+        "before": [],
+        "after": [
+          {
+            "name": "fallback",
+            "label": "Ninguno coincide"
+          }
+        ],
+        "maxPorts": 20
+      },
+      "output": {
+        "kind": "static",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "title": "Valor"
+            },
+            "matchedCase": {
+              "title": "Caso que coincidió",
+              "description": "El identificador del caso, o vacío si ninguno coincidió."
+            }
+          },
+          "required": [
+            "value",
+            "matchedCase"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "sideEffects": "none",
+      "container": false,
+      "supportsErrorPort": true
+    },
+    {
+      "type": "core.wait",
+      "version": 1,
+      "category": "logic",
+      "display": {
+        "name": "Esperar",
+        "description": "Hace una pausa: un tiempo, o hasta una fecha, y después sigue.",
+        "icon": "hourglass",
+        "keywords": [
+          "esperar",
+          "espera",
+          "después",
+          "más tarde",
+          "al otro día",
+          "antes",
+          "pausa",
+          "demora",
+          "día anterior"
+        ],
+        "businessSummary": "Espera antes de seguir"
+      },
+      "credentials": [],
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "title": "Cuánto espera",
+            "x-ui": {
+              "enumLabels": {
+                "duration": "Un tiempo",
+                "until": "Hasta una fecha"
+              }
+            },
+            "type": "string",
+            "default": "duration",
+            "enum": [
+              "duration",
+              "until"
+            ]
+          },
+          "amount": {
+            "title": "Cantidad",
+            "x-expression": true,
+            "x-ui": {
+              "showWhen": {
+                "field": "mode",
+                "in": [
+                  "duration"
+                ]
+              },
+              "requiredWhenShown": true
+            },
+            "type": "integer",
+            "default": 1,
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "unit": {
+            "title": "Unidad",
+            "x-ui": {
+              "enumLabels": {
+                "minutes": "Minutos",
+                "hours": "Horas",
+                "days": "Días"
+              },
+              "showWhen": {
+                "field": "mode",
+                "in": [
+                  "duration"
+                ]
+              }
+            },
+            "type": "string",
+            "default": "hours",
+            "enum": [
+              "minutes",
+              "hours",
+              "days"
+            ]
+          },
+          "until": {
+            "title": "Hasta",
+            "description": "Fecha y hora en formato ISO, en UTC o con zona horaria (por ejemplo -03:00).",
+            "x-expression": true,
+            "x-ui": {
+              "showWhen": {
+                "field": "mode",
+                "in": [
+                  "until"
+                ]
+              },
+              "requiredWhenShown": true
+            },
+            "type": "string",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "format": "date-time"
+          }
+        }
+      },
+      "inputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "main",
+            "label": "Entrada"
+          }
+        ]
+      },
+      "outputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "main"
+          }
+        ]
+      },
+      "output": {
+        "kind": "static",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "resumedAt": {
+              "title": "Siguió el",
+              "type": "string",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "resumedAt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "sideEffects": "none",
+      "container": false,
+      "supportsErrorPort": true
+    },
+    {
+      "type": "core.approval",
+      "version": 1,
+      "category": "human",
+      "display": {
+        "name": "Aprobación",
+        "description": "Pide que alguien apruebe o rechace algo, y sigue según lo que decida.",
+        "icon": "badge-check",
+        "keywords": [
+          "aprobar",
+          "aprobación",
+          "autorizar",
+          "visto bueno",
+          "firma",
+          "jefe"
+        ],
+        "businessSummary": "Pide la aprobación de {{ parameters.approver }}"
+      },
+      "credentials": [],
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "title": "Qué hay que hacer",
+            "x-expression": true,
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "title": "Descripción",
+            "x-expression": true,
+            "x-ui": {
+              "widget": "textarea"
+            },
+            "type": "string",
+            "maxLength": 2000
+          },
+          "approver": {
+            "title": "Quién aprueba",
+            "description": "Una persona o un rol del equipo",
+            "x-expression": true,
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "dueInHours": {
+            "title": "Vence en (horas)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 720
+          }
+        },
+        "required": [
+          "title",
+          "approver"
+        ]
+      },
+      "inputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "main",
+            "label": "Entrada"
+          }
+        ]
+      },
+      "outputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "approved",
+            "label": "Aprobada"
+          },
+          {
+            "name": "rejected",
+            "label": "Rechazada"
+          },
+          {
+            "name": "expired",
+            "label": "Vencida"
+          }
+        ]
+      },
+      "output": {
+        "kind": "static",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "approved": {
+              "title": "Aprobada",
+              "type": "boolean"
+            },
+            "comment": {
+              "title": "Comentario",
+              "type": "string"
+            },
+            "decidedBy": {
+              "title": "Quién decidió",
+              "type": "string"
+            }
+          },
+          "required": [
+            "approved",
+            "comment",
+            "decidedBy"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "sideEffects": "non-idempotent",
+      "container": false,
+      "supportsErrorPort": true
+    },
+    {
+      "type": "core.humanTask",
+      "version": 1,
+      "category": "human",
+      "display": {
+        "name": "Tarea humana",
+        "description": "Le pide a una persona del equipo que haga algo, y espera a que lo complete.",
+        "icon": "user-check",
+        "keywords": [
+          "tarea",
+          "persona",
+          "alguien",
+          "hacer",
+          "completar",
+          "encargado",
+          "empleado",
+          "reviso",
+          "preparo",
+          "armo",
+          "llamo"
+        ],
+        "businessSummary": "Le pide a {{ parameters.assignTo }}: {{ parameters.title }}"
+      },
+      "credentials": [],
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "title": "Qué hay que hacer",
+            "x-expression": true,
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "title": "Descripción",
+            "x-expression": true,
+            "x-ui": {
+              "widget": "textarea"
+            },
+            "type": "string",
+            "maxLength": 2000
+          },
+          "assignTo": {
+            "title": "Quién lo hace",
+            "description": "Una persona o un rol del equipo",
+            "x-expression": true,
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "dueInHours": {
+            "title": "Vence en (horas)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 720
+          }
+        },
+        "required": [
+          "title",
+          "assignTo"
+        ]
+      },
+      "inputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "main",
+            "label": "Entrada"
+          }
+        ]
+      },
+      "outputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "completed",
+            "label": "Completada"
+          },
+          {
+            "name": "expired",
+            "label": "Vencida"
+          }
+        ]
+      },
+      "output": {
+        "kind": "static",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "title": "Resultado"
+            },
+            "completedBy": {
+              "title": "Quién la completó",
+              "type": "string"
+            }
+          },
+          "required": [
+            "result",
+            "completedBy"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "sideEffects": "non-idempotent",
+      "container": false,
+      "supportsErrorPort": true
+    },
+    {
+      "type": "core.setFields",
+      "version": 1,
+      "category": "data",
+      "display": {
+        "name": "Definir campos",
+        "description": "Arma datos con nombre para usarlos en los pasos siguientes.",
+        "icon": "braces",
+        "keywords": [
+          "datos",
+          "campos",
+          "armar",
+          "preparar",
+          "guardar",
+          "variable",
+          "calcular",
+          "definir"
+        ],
+        "businessSummary": "Prepara los datos del paso"
+      },
+      "credentials": [],
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "title": "Campos",
+            "x-ui": {
+              "uniqueBy": "name",
+              "itemTitle": "Campo",
+              "addLabel": "Agregar campo"
+            },
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "title": "Nombre",
+                  "type": "string",
+                  "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
+                },
+                "value": {
+                  "title": "Valor",
+                  "x-expression": true
+                }
+              },
+              "required": [
+                "name",
+                "value"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "includeInput": {
+            "title": "Incluir los datos que llegan",
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "fields"
+        ]
+      },
+      "inputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "main",
+            "label": "Entrada"
+          }
+        ]
+      },
+      "outputs": {
+        "kind": "static",
+        "ports": [
+          {
+            "name": "main"
+          }
+        ]
+      },
+      "output": {
+        "kind": "fromParameter",
+        "parameter": "fields",
+        "nameField": "name"
+      },
+      "sideEffects": "none",
+      "container": false,
+      "supportsErrorPort": true
+    }
+  ]
+}

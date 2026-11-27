@@ -106,6 +106,11 @@ Para el MVP alcanza con **una** integración real además de HTTP y email, elegi
 - Sugerencia de conversión: la IA lee el texto y la estructura del tablero y propone nodos y parámetros; el usuario confirma ([ADR-0010](adr/0010-conversion-manual-con-ia-prevista.md)).
 - Generar un primer tablero a partir de una descripción del proceso.
 - Explicar errores en lenguaje de negocio.
+- **Nodo Agente** (idea del 2026-11-27): un nodo que recibe un objetivo ("respondé este reclamo") y usa como herramientas otros nodos del flujo (buscar al cliente, crear un turno, enviar un mensaje). Convierte a NodeInfinite en un orquestador visual de agentes. Requisitos:
+  - **Aprobación humana antes de cualquier acción con efectos** ("el agente quiere reintegrar $5.000, ¿aprobás?"), con el nodo de tarea humana.
+  - **Presupuesto por ejecución:** tope de tokens y de pasos; al llegar al tope, el agente se detiene y lo informa.
+  - **Traza visible:** qué decidió, qué herramienta usó y qué le devolvió cada una, en el detalle de la ejecución.
+  - Depende del motor de ejecución ([ADR-0008](adr/0008-motor-de-ejecucion-durable.md)) y de decidir dónde corre el modelo ([ADR-0013](adr/0013-asistente-que-dibuja-procesos.md)).
 - Siempre opcional por organización y declarado en los términos.
 
 ## Fase 6 — Empresa y self-host

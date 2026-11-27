@@ -1,9 +1,11 @@
 import {
+  MAX_AUTOMATION_NOTE_LENGTH,
   MAX_ELEMENT_TEXT_LENGTH,
   MAX_FRAME_TITLE_LENGTH,
   boardElementSchema,
   connectorSchema,
   isFrame,
+  type AutomationRequest,
   type BoardElement,
   type Connector,
   type ElementSide,
@@ -12,6 +14,7 @@ import {
 import * as Y from 'yjs';
 
 import { newId, type IdGenerator } from '../../../shared/ids';
+import { undoManagerTarget, type UndoTarget } from '../../../shared/undo';
 
 /** Origen de los cambios de este usuario. Solo estos entran en deshacer/rehacer (no la carga desde disco). */
 export const LOCAL_ORIGIN = 'nodeinfinite:local-edit';
@@ -55,15 +58,17 @@ export type RemoveRequest = {
 export class BoardStore {
   readonly doc: Y.Doc;
   private readonly generateId: IdGenerator;
+  private readonly now: () => Date;
   private readonly elements: Y.Map<unknown>;
   private readonly connectors: Y.Map<unknown>;
   private readonly undoManager: Y.UndoManager;
   private readonly listeners = new Set<() => void>();
   private snapshot: BoardSnapshot;
 
-  constructor(options: { doc?: Y.Doc; generateId?: IdGenerator } = {}) {
+  constructor(options: { doc?: Y.Doc; generateId?: IdGenerator; now?: () => Date } = {}) {
     this.doc = options.doc ?? new Y.Doc();
     this.generateId = options.generateId ?? newId;
+    this.now = options.now ?? (() => new Date());
     this.elements = this.doc.getMap('elements');
     this.connectors = this.doc.getMap('connectors');
     this.undoManager = new Y.UndoManager([this.elements, this.connectors], {
@@ -188,12 +193,42 @@ export class BoardStore {
     return createdId;
   }
 
+  /**
+   * Pide que un paso se automatice (doc 05). Solo elementos de contenido dentro de un marco. La nota se guarda sin
+   * espacios de los bordes y hasta 500 caracteres; vacía, no se guarda. Devuelve false si no corresponde.
+   */
+  requestAutomation(elementId: string, note?: string): boolean {
+    const element = this.getElement(elementId);
+    if (!element || element.kind === 'frame' || !element.frameId) return false;
+    const trimmed = note?.trim().slice(0, MAX_AUTOMATION_NOTE_LENGTH) ?? '';
+    const request: AutomationRequest = {
+      requestedAt: this.now().toISOString(),
+      ...(trimmed ? { note: trimmed } : {}),
+    };
+    this.replace({ ...element, automationRequest: request });
+    return true;
+  }
+
+  /** Quita el pedido de automatización. Devuelve false si el elemento no tenía uno. */
+  cancelAutomationRequest(elementId: string): boolean {
+    const element = this.getElement(elementId);
+    if (!element || element.kind === 'frame' || !element.automationRequest) return false;
+    const { automationRequest: _removed, ...rest } = element;
+    this.replace(rest);
+    return true;
+  }
+
   undo(): void {
     this.undoManager.undo();
   }
 
   redo(): void {
     this.undoManager.redo();
+  }
+
+  /** Adaptador para el UndoCoordinator de la vista negocio. Emite 'added' solo con acciones nuevas del usuario. */
+  undoTarget(): UndoTarget {
+    return undoManagerTarget({ id: 'board', manager: this.undoManager });
   }
 
   /** Olvida la historia de deshacer: por ejemplo, después de cargar el documento desde el disco. */

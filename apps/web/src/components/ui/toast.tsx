@@ -10,16 +10,29 @@ const EXIT_MS = 160;
 
 export type ToastTone = 'info' | 'success' | 'warning';
 type ToastAction = { label: string; onAction: () => void };
-type ToastOptions = { action?: ToastAction; tone?: ToastTone };
+export type ToastOptions = { action?: ToastAction; tone?: ToastTone };
 type Toast = { id: string; message: string; tone: ToastTone; action?: ToastAction; leaving: boolean };
-type ShowToast = (message: string, options?: ToastOptions) => void;
+export type ShowToast = (message: string, options?: ToastOptions) => void;
+type Announce = (message: string) => void;
+type Announcement = { readonly id: string; readonly message: string };
 
 const ToastContext = createContext<ShowToast | null>(null);
+const AnnounceContext = createContext<Announce | null>(null);
 
 export function useToast(): ShowToast {
   const show = useContext(ToastContext);
   if (!show) throw new Error('useToast debe usarse dentro de <ToastProvider>');
   return show;
+}
+
+/**
+ * Anuncia un mensaje a los lectores de pantalla sin mostrar un aviso. Escribe, visualmente oculto, en la misma región
+ * `aria-live` de los avisos: es la única región de la vista (docs/12-vista-tecnica.md §9.6).
+ */
+export function useAnnounce(): Announce {
+  const announce = useContext(AnnounceContext);
+  if (!announce) throw new Error('useAnnounce debe usarse dentro de <ToastProvider>');
+  return announce;
 }
 
 const TONE_ICON: Record<ToastTone, ReactNode> = {
@@ -57,18 +70,35 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => show, [show]);
 
+  const [announcement, setAnnouncement] = useState<Announcement | null>(null);
+  // Un id nuevo por anuncio: el mismo texto dos veces se vuelve a leer.
+  const announce = useCallback<Announce>((message) => setAnnouncement({ id: newId(), message }), []);
+
+  useEffect(() => {
+    if (!announcement) return;
+    const timer = window.setTimeout(() => setAnnouncement(null), AUTO_DISMISS_MS);
+    return () => window.clearTimeout(timer);
+  }, [announcement]);
+
   return (
     <ToastContext.Provider value={value}>
-      {children}
-      <div
-        role="status"
-        aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-6 z-(--z-index-toast) flex flex-col items-center gap-2 px-4"
-      >
-        {toasts.map((toast) => (
-          <ToastItem key={toast.id} toast={toast} onDismiss={dismiss} />
-        ))}
-      </div>
+      <AnnounceContext.Provider value={announce}>
+        {children}
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed inset-x-0 bottom-6 z-(--z-index-toast) flex flex-col items-center gap-2 px-4"
+        >
+          {toasts.map((toast) => (
+            <ToastItem key={toast.id} toast={toast} onDismiss={dismiss} />
+          ))}
+          {announcement && (
+            <span key={announcement.id} className="sr-only">
+              {announcement.message}
+            </span>
+          )}
+        </div>
+      </AnnounceContext.Provider>
     </ToastContext.Provider>
   );
 }

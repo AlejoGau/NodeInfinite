@@ -2,6 +2,7 @@ import type { BoardElement } from '@nodeinfinite/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
+import type { UndoStackEvent } from '../../../shared/undo';
 import { BoardStore } from './board-store';
 
 function sequentialIds() {
@@ -98,7 +99,9 @@ describe('BoardStore', () => {
   });
 
   it('un texto suelto que queda vacío se elimina', () => {
-    store.addElements([{ id: 't', kind: 'text', text: 'Hola', geometry: { x: 0, y: 0, width: 100, height: 40 } }]);
+    store.addElements([
+      { id: 't', kind: 'text', text: 'Hola', geometry: { x: 0, y: 0, width: 100, height: 40 } },
+    ]);
     store.setElementText('t', '   ');
     expect(store.getElement('t')).toBeUndefined();
   });
@@ -112,5 +115,83 @@ describe('BoardStore', () => {
   it('ignora datos inválidos que lleguen al documento', () => {
     store.doc.getMap('elements').set('roto', { id: 'roto', kind: 'sticky' });
     expect(store.getSnapshot().elements).toHaveLength(0);
+  });
+});
+
+describe('BoardStore · pedido de automatización', () => {
+  const requestedAt = new Date('2026-11-26T12:00:00.000Z');
+  let store: BoardStore;
+
+  beforeEach(() => {
+    store = new BoardStore({ generateId: sequentialIds(), now: () => requestedAt });
+    store.addElements([frame('f'), sticky('a', 'f'), sticky('suelta')]);
+    store.clearHistory();
+  });
+
+  it('se pide con la nota recortada y la fecha de now, y se quita', () => {
+    expect(store.requestAutomation('a', `  ${'x'.repeat(600)}  `)).toBe(true);
+    const request = store.getElement('a');
+    expect(request?.kind === 'sticky' && request.automationRequest).toEqual({
+      note: 'x'.repeat(500),
+      requestedAt: '2026-11-26T12:00:00.000Z',
+    });
+
+    expect(store.requestAutomation('a', '   ')).toBe(true);
+    expect(store.getElement('a')).toMatchObject({
+      automationRequest: { requestedAt: '2026-11-26T12:00:00.000Z' },
+    });
+    expect(store.getElement('a')).not.toHaveProperty('automationRequest.note');
+
+    expect(store.cancelAutomationRequest('a')).toBe(true);
+    expect(store.getElement('a')).not.toHaveProperty('automationRequest');
+    expect(store.cancelAutomationRequest('a')).toBe(false);
+  });
+
+  it('solo funciona con elementos de contenido dentro de un marco', () => {
+    expect(store.requestAutomation('suelta')).toBe(false);
+    expect(store.requestAutomation('f')).toBe(false);
+    expect(store.requestAutomation('nope')).toBe(false);
+    expect(store.getSnapshot().canUndo).toBe(false);
+  });
+
+  it('se conserva al mover y al editar el texto, y se borra con el elemento', () => {
+    store.requestAutomation('a', 'Que se mande solo');
+    store.applyGeometry([{ id: 'a', x: 90, y: 90, frameId: 'f' }]);
+    store.setElementText('a', 'Le confirmo el horario');
+    expect(store.getElement('a')).toMatchObject({
+      text: 'Le confirmo el horario',
+      geometry: { x: 90, y: 90 },
+      automationRequest: { note: 'Que se mande solo' },
+    });
+
+    store.remove({ elementIds: ['a'] });
+    expect(store.getElement('a')).toBeUndefined();
+    store.undo();
+    expect(store.getElement('a')).toMatchObject({ automationRequest: { note: 'Que se mande solo' } });
+  });
+
+  it('deshacer lo cubre', () => {
+    store.requestAutomation('a');
+    store.undo();
+    expect(store.getElement('a')).not.toHaveProperty('automationRequest');
+    store.redo();
+    expect(store.getElement('a')).toHaveProperty('automationRequest');
+  });
+
+  it('undoTarget tiene id "board" y emite "added" solo con acciones nuevas', () => {
+    const target = store.undoTarget();
+    const events: UndoStackEvent[] = [];
+    target.onStackEvent((event) => events.push(event));
+    expect(target.id).toBe('board');
+
+    store.requestAutomation('a');
+    expect(events).toEqual(['added']);
+    expect(target.canUndo()).toBe(true);
+    expect(target.undo()).toBe(true);
+    expect(target.redo()).toBe(true);
+    expect(events).toEqual(['added']);
+    store.clearHistory();
+    expect(events).toEqual(['added', 'cleared']);
+    expect(target.undo()).toBe(false);
   });
 });

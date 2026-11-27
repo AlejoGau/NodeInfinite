@@ -81,6 +81,30 @@ export default tseslint.config(
     },
   },
   {
+    // Los nodos solo tocan el mundo a través de su contexto (docs/06): sin red, almacenamiento ni APIs de Node directas.
+    files: ['packages/nodes-core/src/**/*.ts'],
+    ignores: ['packages/nodes-core/src/**/*.test.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        'window',
+        'document',
+        'localStorage',
+        'sessionStorage',
+        'fetch',
+        'navigator',
+        'XMLHttpRequest',
+        'WebSocket',
+        'process',
+        'Function',
+      ],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: BASE_RESTRICTED, message: 'Un nodo usa solo su contexto (docs/06).' }] },
+      ],
+    },
+  },
+  {
     files: ['packages/expressions/src/**/*.ts'],
     rules: {
       'no-restricted-globals': [
