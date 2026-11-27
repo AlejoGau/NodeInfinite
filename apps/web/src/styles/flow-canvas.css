@@ -1,4 +1,168 @@
 /*
- * Lienzo técnico: variables de xyflow con los tokens del tema y nivel de detalle reducido.
- * Lo completa U6 (docs/12 §9.8).
+ * Lienzo técnico (docs/12-vista-tecnica.md §9.8 y §10.3): variables de xyflow con los tokens del tema, tarjetas,
+ * puertos, conexiones y nivel de detalle reducido. CSS plano: xyflow se importa antes, así que con la misma
+ * especificidad estas reglas ganan a las de `.react-flow.dark`.
  */
+
+.react-flow.nf-flow-canvas {
+  --xy-background-color: var(--flow-canvas);
+  --xy-background-pattern-color: var(--flow-dot);
+  --xy-edge-stroke: var(--flow-edge);
+  --xy-edge-stroke-width: 2;
+  --xy-edge-stroke-selected: var(--primary);
+  --xy-connectionline-stroke: var(--primary);
+  --xy-connectionline-stroke-width: 2;
+  --xy-selection-background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+  --xy-selection-border: 1px dashed var(--primary);
+  --xy-node-background-color: transparent;
+  --xy-node-border: none;
+  --xy-node-boxshadow-selected: none;
+  --xy-node-border-radius: 8px;
+  --xy-handle-background-color: var(--surface);
+  --xy-handle-border-color: var(--control-border);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: var(--surface-muted);
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-color-hover: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: var(--shadow-raised);
+  --xy-minimap-background-color: var(--surface);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--flow-canvas) 70%, transparent);
+  --xy-minimap-node-stroke-color: transparent;
+  --xy-attribution-background-color: transparent;
+  background: var(--flow-canvas);
+  color: var(--foreground);
+}
+
+.react-flow.nf-flow-canvas .react-flow__controls-button svg {
+  fill: var(--foreground);
+}
+
+/* ---------- Tarjeta ---------- */
+
+.nf-flow-canvas .react-flow__node-flowNode {
+  color: var(--foreground);
+  border-radius: 8px;
+}
+
+.nf-flow-canvas .react-flow__node-flowNode:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+}
+
+.nf-flow-node {
+  transition:
+    translate 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out);
+}
+
+.react-flow__node-flowNode:hover > .nf-flow-node {
+  translate: 0 -1px;
+  box-shadow: var(--shadow-overlay);
+}
+
+.react-flow__node-flowNode.dragging > .nf-flow-node {
+  box-shadow: var(--shadow-overlay);
+}
+
+/* ---------- Puertos ---------- */
+
+/* Sin tocar transform: xyflow lo usa para ubicar el punto. */
+.nf-flow-canvas .react-flow__handle.nf-port {
+  width: 12px;
+  height: 12px;
+  min-width: 0;
+  min-height: 0;
+  border: 2px solid var(--control-border);
+  border-radius: 9999px;
+  background: var(--surface);
+  transition: box-shadow var(--duration-fast) var(--ease-out);
+}
+
+/* Zona táctil de 28 px alrededor del punto de 12 px. */
+.nf-flow-canvas .react-flow__handle.nf-port::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+.nf-flow-canvas .react-flow__handle.nf-port:hover {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 25%, transparent);
+}
+
+.nf-flow-canvas .react-flow__handle.nf-port-connected {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.nf-flow-canvas .react-flow__handle.nf-port-error {
+  border-color: var(--danger);
+}
+
+.nf-flow-canvas .react-flow__handle.nf-port-error.nf-port-connected {
+  background: var(--danger);
+}
+
+/* Puerto fantasma: una conexión que llega a un puerto que ya no existe. */
+.nf-flow-canvas .react-flow__handle.nf-port-ghost {
+  border: 2px dashed var(--danger);
+  background: var(--surface);
+}
+
+/* «+» de cada salida: 20 px, a 16 px del punto. Se ve con hover, selección o foco dentro del nodo. */
+.nf-port-add {
+  position: absolute;
+  top: 50%;
+  right: -42px;
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--foreground);
+  cursor: pointer;
+  opacity: 0;
+  translate: 0 -50%;
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    scale var(--duration-fast) var(--ease-out);
+}
+
+.nf-port-add:hover {
+  scale: 1.1;
+  background: var(--surface-muted);
+}
+
+.nf-port-add:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.react-flow__node-flowNode:hover .nf-port-add,
+.react-flow__node-flowNode.selected .nf-port-add,
+.react-flow__node-flowNode:focus-within .nf-port-add {
+  opacity: 1;
+}
+
+/* ---------- Conexiones ---------- */
+
+.nf-flow-canvas .react-flow__edge-path.nf-edge-error {
+  stroke: var(--danger);
+}
+
+.nf-flow-canvas .react-flow__edge-path.nf-edge-ghost {
+  stroke: var(--danger);
+  stroke-dasharray: 6 4;
+}
+
+/* ---------- Nivel de detalle reducido (zoom < 0,45) ---------- */
+
+[data-lod='low'] .nf-node-detail,
+[data-lod='low'] .nf-port-label,
+[data-lod='low'] .nf-port-add,
+[data-lod='low'] .nf-edge-label {
+  display: none;
+}

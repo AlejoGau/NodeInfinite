@@ -127,6 +127,7 @@ Estas preguntas no bloquean la Fase 0, pero se tienen que responder antes de la 
 
 | Pregunta | Antes de |
 |---|---|
+| Analizar Claude Whiteboards, Sheets y Data (lanzados por Anthropic el 2026-11-10) y dejar escrito el diferencial de NodeInfinite. Hipótesis: una pizarra con IA ya no diferencia; lo que diferencia es que el dibujo se convierte en lógica que corre (nodos, motor, tareas humanas, estado en vivo sobre el tablero) | Probar el prototipo con usuarios |
 | ¿Qué librería de autenticación? | Fase 0 |
 | ¿Colaboración en tiempo real desde el inicio? ([ADR-0006](adr/0006-borrador-colaborativo-y-versiones-inmutables.md)) | Fase 1 |
 | ¿Dónde corre el modelo de IA del asistente cuando haya clientes, y quién lo paga? ([ADR-0013](adr/0013-asistente-que-dibuja-procesos.md)) | Primer cliente real |
